@@ -2,13 +2,12 @@
 \set ON_ERROR_STOP 1
 begin;
 select id as admin from usuarios where rol='administrador' and activo order by id limit 1 \gset
-select u.id as prev from usuarios u where u.rol='preventista' and u.activo
- and (select count(*) from clientes c where c.preventista_id = u.id and c.activo) >= 3 order by u.id limit 1 \gset
-select id as cli from clientes where preventista_id = :'prev' and activo order by nombre_comercio limit 1 \gset
-select id as cli2 from clientes where preventista_id = :'prev' and activo and id <> :'cli' order by nombre_comercio limit 1 \gset
-select id as cli3 from clientes where preventista_id = :'prev' and activo and id not in (:'cli', :'cli2')
- order by nombre_comercio limit 1 \gset
-select id as ajeno from clientes where activo and preventista_id is distinct from :'prev' order by nombre_comercio limit 1 \gset
+select id as prev from usuarios where rol='preventista' and activo order by id limit 1 \gset
+-- Cuatro clientes activos cualesquiera: tres pasan a ser del preventista y uno de otro (se deshace al final).
+select id as cli from clientes where activo order by nombre_comercio, id limit 1 \gset
+select id as cli2 from clientes where activo and id <> :'cli' order by nombre_comercio, id limit 1 \gset
+select id as cli3 from clientes where activo and id not in (:'cli', :'cli2') order by nombre_comercio, id limit 1 \gset
+select id as ajeno from clientes where activo and id not in (:'cli', :'cli2', :'cli3') order by nombre_comercio, id limit 1 \gset
 create temp table r(paso text, ok boolean) on commit drop;
 grant all on r to authenticated, anon;
 
@@ -16,6 +15,8 @@ grant all on r to authenticated, anon;
 -- Nadie con domingo, para el caso del sábado.
 set session_replication_role = replica;
 update clientes set dia_visita = null where dia_visita = 7;
+update clientes set preventista_id = :'prev' where id in (:'cli', :'cli2', :'cli3');
+update clientes set preventista_id = :'admin' where id = :'ajeno';
 update clientes set dia_visita = 1, modo_venta = 'preventa' where id = :'cli';
 update clientes set dia_visita = 2, modo_venta = 'venta_directa' where id = :'cli2';
 update clientes set dia_visita = 2, modo_venta = 'preventa' where id = :'cli3';
