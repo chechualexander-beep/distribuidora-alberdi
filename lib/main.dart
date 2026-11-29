@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'core/app_config.dart';
 import 'core/app_theme.dart';
 import 'core/app_bootstrap.dart';
@@ -31,6 +32,7 @@ import 'features/catalog/general_catalog_page.dart';
 import 'core/offline_queries.dart';
 import 'core/offline_prep_card.dart';
 import 'core/offline_cache.dart';
+import 'core/offline_session.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'core/pending_orders.dart';
@@ -448,10 +450,19 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
-      final perfil = await consultarPerfilInicio(
-        Supabase.instance.client,
-        usuarioAuth.id,
-      );
+      final auth = Supabase.instance.client.auth;
+      await asegurarSesion(auth);
+      vigilarSesion(auth);
+      Map<String, dynamic> perfil;
+      try {
+        perfil = await consultarPerfilInicio(Supabase.instance.client, usuarioAuth.id);
+        unawaited(guardarPerfil(usuarioAuth.id, perfil));
+      } catch (_) {
+        // Sin conexión y sin copia de la consulta: el perfil que se guardó la última vez.
+        final guardado = await leerPerfilGuardado(usuarioAuth.id);
+        if (guardado == null) rethrow;
+        perfil = guardado;
+      }
 
       final nombre = perfil['nombre'] as String?;
 
@@ -484,6 +495,9 @@ class _HomePageState extends State<HomePage> {
       _cargarPermisoCatalogoGeneral();
       if (rol != 'administrador') _cargarPermisoDeposito();
       _cargarResumen();
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        prepararEquipoCadaDia(Supabase.instance.client, administrador: rol == 'administrador');
+      }
       // Pedidos guardados sin señal: se envían solos (al iniciar, al volver la conexión, cada 2 min).
       PendingOrders.instance.start(
         Supabase.instance.client,
@@ -496,7 +510,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
 
       setState(() {
-        _error = 'No se pudo cargar el perfil del usuario.';
+        _error = 'No se pudo cargar el perfil del usuario. Si no hay internet, conectate una vez para que el equipo guarde tus datos.';
         _cargandoPerfil = false;
       });
     }
@@ -590,10 +604,28 @@ class _HomePageState extends State<HomePage> {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('reintentar-perfil'),
+                  onPressed: () {
+                    setState(() {
+                      _error = null;
+                      _cargandoPerfil = true;
+                    });
+                    _cargarPerfil();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reintentar'),
+                ),
+              ],
             ),
           ),
         ),

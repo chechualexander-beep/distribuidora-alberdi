@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/network_status.dart' show describeSavedAt;
+import '../../core/offline_session.dart';
 import '../home/home_menu.dart';
 import '../home/home_summary.dart';
 import '../clients/clients_page.dart';
@@ -121,6 +123,8 @@ class _DesktopHomeState extends State<DesktopHome> {
                           ? 'Pedidos pendientes de facturar'
                           : 'Tus pedidos',
                     ),
+                    const SizedBox(height: 6),
+                    const OfflineReadyLine(),
                   ],
                 ),
               ),
@@ -340,6 +344,52 @@ class _DesktopHomeState extends State<DesktopHome> {
             child: KeyedSubtree(key: ValueKey(_selected), child: _page()),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Listo para trabajar sin internet: datos de hoy 08:15" (la PC los baja sola una vez por día).
+class OfflineReadyLine extends StatelessWidget {
+  const OfflineReadyLine({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final estilo = Theme.of(context).textTheme.bodySmall;
+    return ValueListenableBuilder<bool>(
+      valueListenable: preparandoEquipo,
+      builder: (context, preparando, _) => ValueListenableBuilder<DateTime?>(
+        valueListenable: preparacionEquipo,
+        builder: (context, fecha, _) => ValueListenableBuilder<bool>(
+          valueListenable: sesionSinConexion,
+          builder: (context, sinConexion, _) {
+            final String texto;
+            final IconData icono;
+            if (preparando) {
+              texto = 'Guardando datos para trabajar sin internet…';
+              icono = Icons.cloud_download_outlined;
+            } else if (sinConexion) {
+              texto = fecha == null
+                  ? 'Sin internet: trabajando con lo guardado.'
+                  : 'Sin internet: trabajando con los datos guardados ${describeSavedAt(fecha)}.';
+              icono = Icons.cloud_off_outlined;
+            } else if (fecha != null) {
+              texto = 'Listo para trabajar sin internet (datos guardados ${describeSavedAt(fecha)}).';
+              icono = Icons.cloud_done_outlined;
+            } else {
+              return const SizedBox.shrink();
+            }
+            return Row(
+              key: const Key('equipo-sin-conexion'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icono, size: 16, color: estilo?.color),
+                const SizedBox(width: 6),
+                Flexible(child: Text(texto, style: estilo)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
