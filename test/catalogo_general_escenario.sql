@@ -6,7 +6,8 @@ select id as prev from usuarios where rol='preventista' and activo order by nomb
 select id as prod1, lower(trim(categoria)) as cat1, precio_normal as pn, precio_promo as pp from productos
   where activo and visible_preventistas and precio_normal>0 and precio_promo>0 and categoria is not null order by nombre limit 1 \gset
 
--- 1) Preventista sin permiso: no puede generar.
+-- 1) Preventista sin permiso: no puede generar (en TESTING puede tenerlo: se le quita acá y se deshace al final).
+update usuarios set puede_catalogo_general = false where id = :'prev';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', :'prev', true);
 do $$ begin perform crear_catalogo_general('X','normal','{}','{}','5493794000000'); raise exception 'debió fallar';

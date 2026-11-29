@@ -5,6 +5,10 @@ select id as admin from usuarios where rol='administrador' and activo limit 1 \g
 select id as prev from usuarios where rol='preventista' and activo limit 1 \gset
 select id as p1 from productos where activo and visible_preventistas order by nombre limit 1 \gset
 
+-- Partir de la presentación de fábrica (en TESTING puede haber una guardada; se deshace al final).
+delete from catalogo_novedades where true;
+update catalogo_presentacion set tema = 'alberdi', orden_categorias = '[]' where id;
+
 -- Por defecto: negro y dorado, sin orden ni novedades.
 set local role anon;
 select obtener_presentacion_catalogo() = '{"tema":"alberdi","orden_categorias":[],"novedades":[]}'::jsonb as base \gset
