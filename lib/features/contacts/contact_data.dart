@@ -301,3 +301,28 @@ String lastOrderText(DateTime? last, {DateTime? now}) {
   if (days == 1) return 'último pedido ayer';
   return 'último pedido hace $days días';
 }
+
+/// Todo lo que las pantallas de Contactar le piden al servidor (en las pruebas se reemplaza por uno falso).
+class ContactApi {
+  const ContactApi([this.client]);
+  final SupabaseClient? client;
+  SupabaseClient get c => client ?? Supabase.instance.client;
+
+  String? get userId => c.auth.currentUser?.id;
+  Future<ContactDay> day() => fetchContactDay(c);
+  Future<List<MessageTemplate>> templates() => fetchTemplates(c);
+  Future<List<SendableCatalog>> catalogs() async {
+    try {
+      return await fetchSendableCatalogs(c);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String> clientToken(String clientId) => clientCatalogToken(c, clientId);
+  Future<void> mark(String clientId, String state, {bool remove = false, String? detail}) =>
+      markContact(c, clientId, state, remove: remove, detail: detail);
+  Future<String> save({String? id, required String name, required String text, bool shared = false}) =>
+      saveTemplate(c, id: id, name: name, text: text, shared: shared);
+  Future<void> delete(String id) => deleteTemplate(c, id);
+}

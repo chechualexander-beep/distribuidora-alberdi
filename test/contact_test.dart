@@ -1,14 +1,9 @@
-import 'dart:convert';
-
 import 'package:distribuidora_alberdi/core/app_config.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_data.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_today_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/group_send_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'helpers/outbox_fixture.dart';
 
@@ -92,45 +87,18 @@ void main() {
   });
 
   testWidgets('Enviar abre WhatsApp con el catálogo propio y marca "enviado"', (tester) async {
-    final llamadas = <String>[];
-    final red = MockClient((request) async {
-      final ruta = request.url.path;
-      llamadas.add(ruta.split('/').last);
-      Object body;
-      if (ruta.endsWith('/contactar_dia')) {
-        body = {
-          'hoy': lunes,
-          'manana': '2026-12-01',
-          'visitar': [cliente('c1', 'Almacén Don Pedro', dia: 1, zona: 'Leales', duenio: 'Juan Pérez')],
-          'avisar': [cliente('c3', 'Super Ranchillos', dia: 2, zona: 'Ranchillos', modo: 'venta_directa', tel: null)],
-          'sin_dia': 2,
-        };
-      } else if (ruta.endsWith('/mensajes_listar')) {
-        body = [
-          {
-            'id': 'm1',
-            'nombre': 'Aviso de visita',
-            'texto': 'Hola {nombre}! {cuando} pasamos por {zona}. Te dejo el catálogo: {enlace}',
-            'de_la_app': true,
-          },
-        ];
-      } else if (ruta.endsWith('/contactar_catalogos_generales')) {
-        body = [];
-      } else if (ruta.endsWith('/contactar_enlace_cliente')) {
-        body = {'token': 'tok123', 'vence_at': '2026-12-01T20:00:00Z', 'nuevo': false};
-      } else if (ruta.endsWith('/contactar_marcar')) {
-        return http.Response('', 204);
-      } else {
-        return http.Response('no', 404);
-      }
-      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
-    });
-    final c = SupabaseClient(fixtureUrl, 'fixture-public-key', httpClient: red,
-        authOptions: const AuthClientOptions(autoRefreshToken: false));
-    addTearDown(c.dispose);
+    final api = FakeContactApi(
+      ContactDay.fromJson({
+        'hoy': lunes,
+        'manana': '2026-12-01',
+        'visitar': [cliente('c1', 'Almacén Don Pedro', dia: 1, zona: 'Leales', duenio: 'Juan Pérez')],
+        'avisar': [cliente('c3', 'Super Ranchillos', dia: 2, zona: 'Ranchillos', modo: 'venta_directa', tel: null)],
+        'sin_dia': 2,
+      }),
+    );
     final abiertos = <Uri>[];
     await tester.pumpWidget(MaterialApp(
-      home: ContactTodayPage(isAdmin: true, client: c, launch: (uri) async {
+      home: ContactTodayPage(isAdmin: true, api: api, launch: (uri) async {
         abiertos.add(uri);
         return true;
       }),
@@ -148,8 +116,37 @@ void main() {
     expect(abiertos.single.path, '/5493814111222');
     expect(texto, startsWith('Hola Juan! Hoy pasamos por Leales. Te dejo el catálogo: '));
     expect(texto, endsWith('#token=tok123'));
-    expect(llamadas, containsAllInOrder(['contactar_enlace_cliente', 'contactar_marcar']));
+    expect(api.llamadas, ['enlace c1', 'enviado c1']);
     expect(find.text(' Enviado'), findsOneWidget);
     expect(find.text('Faltan 1'), findsOneWidget);
   });
+}
+
+class FakeContactApi extends ContactApi {
+  FakeContactApi(this.dia);
+  final ContactDay dia;
+  final llamadas = <String>[];
+
+  @override
+  Future<ContactDay> day() async => dia;
+  @override
+  Future<List<MessageTemplate>> templates() async => const [
+    MessageTemplate(
+      id: 'm1',
+      name: 'Aviso de visita',
+      text: 'Hola {nombre}! {cuando} pasamos por {zona}. Te dejo el catálogo: {enlace}',
+      fromApp: true,
+    ),
+  ];
+  @override
+  Future<List<SendableCatalog>> catalogs() async => const [];
+  @override
+  Future<String> clientToken(String clientId) async {
+    llamadas.add('enlace $clientId');
+    return 'tok123';
+  }
+
+  @override
+  Future<void> mark(String clientId, String state, {bool remove = false, String? detail}) async =>
+      llamadas.add('$state $clientId');
 }

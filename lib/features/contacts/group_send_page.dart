@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/network_status.dart' show isUncertainRequestError;
 import '../../core/offline_queries.dart';
@@ -30,9 +29,9 @@ List<ContactClient> clientsOfGroup(
 
 /// "Enviar a un grupo": por zona o por día de visita, con un catálogo general o el propio de cada uno.
 class GroupSendPage extends StatefulWidget {
-  const GroupSendPage({super.key, required this.isAdmin, this.client, this.launch = launchWhatsAppLink});
+  const GroupSendPage({super.key, required this.isAdmin, this.api = const ContactApi(), this.launch = launchWhatsAppLink});
   final bool isAdmin;
-  final SupabaseClient? client;
+  final ContactApi api;
   final WhatsAppLauncher launch;
 
   @override
@@ -40,7 +39,7 @@ class GroupSendPage extends StatefulWidget {
 }
 
 class _GroupSendPageState extends State<GroupSendPage> {
-  SupabaseClient get _c => widget.client ?? Supabase.instance.client;
+  ContactApi get _api => widget.api;
   List<ContactClient> _clients = const [];
   List<MessageTemplate> _templates = const [];
   List<SendableCatalog> _catalogs = const [];
@@ -64,11 +63,11 @@ class _GroupSendPageState extends State<GroupSendPage> {
       _error = null;
     });
     try {
-      final uid = _c.auth.currentUser?.id ?? '';
+      final uid = _api.userId ?? '';
       final results = await Future.wait<Object>([
-        consultarClientesActivos(_c, uid: uid, administrador: widget.isAdmin),
-        fetchTemplates(_c),
-        fetchSendableCatalogs(_c).catchError((_) => <SendableCatalog>[]),
+        consultarClientesActivos(_api.c, uid: uid, administrador: widget.isAdmin),
+        _api.templates(),
+        _api.catalogs(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -90,7 +89,7 @@ class _GroupSendPageState extends State<GroupSendPage> {
   }
 
   Future<void> _reloadTemplates(String? selectId) async {
-    final list = await fetchTemplates(_c);
+    final list = await _api.templates();
     if (!mounted) return;
     setState(() {
       _templates = list;
@@ -198,7 +197,7 @@ class _GroupSendPageState extends State<GroupSendPage> {
           templates: _templates,
           catalogs: _catalogs,
           isAdmin: widget.isAdmin,
-          client: widget.client,
+          api: widget.api,
           onChanged: (s) => setState(() => _setup = s),
           onTemplatesChanged: _reloadTemplates,
         ),
@@ -234,7 +233,7 @@ class _GroupSendPageState extends State<GroupSendPage> {
                       clients: [for (final c in group) if (c.phone != null) c],
                       setup: _setup,
                       isAdmin: widget.isAdmin,
-                      client: widget.client,
+                      api: widget.api,
                       launch: widget.launch,
                     ),
                   ),
@@ -260,13 +259,13 @@ class SendQueuePage extends StatefulWidget {
     required this.clients,
     required this.setup,
     required this.isAdmin,
-    this.client,
+    this.api = const ContactApi(),
     this.launch = launchWhatsAppLink,
   });
   final List<ContactClient> clients;
   final SendSetup setup;
   final bool isAdmin;
-  final SupabaseClient? client;
+  final ContactApi api;
   final WhatsAppLauncher launch;
 
   @override
@@ -288,7 +287,7 @@ class _SendQueuePageState extends State<SendQueuePage> {
       widget.setup,
       today: DateTime.now(),
       isAdmin: widget.isAdmin,
-      supabase: widget.client,
+      api: widget.api,
       launch: widget.launch,
     );
     if (ok) _replace(c.copyWith(done: {...c.done, 'enviado'}));
@@ -297,7 +296,7 @@ class _SendQueuePageState extends State<SendQueuePage> {
   Future<void> _mark(ContactClient c, String state, bool remove) async {
     if (state == 'enviado' && !remove) return _send(c);
     try {
-      await markContact(widget.client ?? Supabase.instance.client, c.id, state, remove: remove);
+      await widget.api.mark(c.id, state, remove: remove);
       final done = {...c.done};
       remove ? done.remove(state) : done.add(state);
       _replace(c.copyWith(done: done));

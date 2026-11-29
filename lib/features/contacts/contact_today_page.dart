@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/network_status.dart' show isUncertainRequestError;
 import '../../core/whatsapp_link.dart';
@@ -12,9 +11,9 @@ enum _Show { all, pending, done }
 
 /// "Contactar hoy": los que se visitan hoy y los de venta directa que se visitan mañana (avisarles hoy).
 class ContactTodayPage extends StatefulWidget {
-  const ContactTodayPage({super.key, required this.isAdmin, this.client, this.launch = launchWhatsAppLink});
+  const ContactTodayPage({super.key, required this.isAdmin, this.api = const ContactApi(), this.launch = launchWhatsAppLink});
   final bool isAdmin;
-  final SupabaseClient? client;
+  final ContactApi api;
   final WhatsAppLauncher launch;
 
   @override
@@ -22,7 +21,7 @@ class ContactTodayPage extends StatefulWidget {
 }
 
 class _ContactTodayPageState extends State<ContactTodayPage> {
-  SupabaseClient get _c => widget.client ?? Supabase.instance.client;
+  ContactApi get _api => widget.api;
   ContactDay? _day;
   List<MessageTemplate> _templates = const [];
   List<SendableCatalog> _catalogs = const [];
@@ -46,9 +45,9 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
     });
     try {
       final results = await Future.wait<Object>([
-        fetchContactDay(_c),
-        fetchTemplates(_c),
-        fetchSendableCatalogs(_c).catchError((_) => <SendableCatalog>[]),
+        _api.day(),
+        _api.templates(),
+        _api.catalogs(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -69,7 +68,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
   }
 
   Future<void> _reloadTemplates(String? selectId) async {
-    final list = await fetchTemplates(_c);
+    final list = await _api.templates();
     if (!mounted) return;
     setState(() {
       _templates = list;
@@ -104,7 +103,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
       _setup,
       today: _day?.today ?? DateTime.now(),
       isAdmin: widget.isAdmin,
-      supabase: _c,
+      api: _api,
       launch: widget.launch,
     );
     if (ok) _replace(client.copyWith(done: {...client.done, 'enviado'}));
@@ -116,7 +115,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
       return;
     }
     try {
-      await markContact(_c, client.id, state, remove: remove);
+      await _api.mark(client.id, state, remove: remove);
       final done = {...client.done};
       remove ? done.remove(state) : done.add(state);
       _replace(client.copyWith(done: done));
@@ -149,7 +148,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
           TextButton.icon(
             key: const Key('abrir-grupo'),
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => GroupSendPage(isAdmin: widget.isAdmin, client: widget.client, launch: widget.launch)),
+              MaterialPageRoute(builder: (_) => GroupSendPage(isAdmin: widget.isAdmin, api: widget.api, launch: widget.launch)),
             ),
             icon: const Icon(Icons.groups_outlined),
             label: const Text('A un grupo'),
@@ -204,7 +203,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
                 templates: _templates,
                 catalogs: _catalogs,
                 isAdmin: widget.isAdmin,
-                client: widget.client,
+                api: widget.api,
                 onChanged: (s) => setState(() => _setup = s),
                 onTemplatesChanged: _reloadTemplates,
               ),

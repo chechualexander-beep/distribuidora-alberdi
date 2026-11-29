@@ -51,7 +51,7 @@ class MessageSetupCard extends StatefulWidget {
     required this.catalogs,
     required this.onChanged,
     required this.onTemplatesChanged,
-    this.client,
+    this.api = const ContactApi(),
     this.isAdmin = false,
   });
 
@@ -62,7 +62,7 @@ class MessageSetupCard extends StatefulWidget {
 
   /// Se guardó o borró un mensaje: volver a leerlos (con el id del nuevo para elegirlo).
   final Future<void> Function(String? selectId) onTemplatesChanged;
-  final SupabaseClient? client;
+  final ContactApi api;
   final bool isAdmin;
 
   @override
@@ -83,8 +83,6 @@ class _MessageSetupCardState extends State<MessageSetupCard> {
     _text.dispose();
     super.dispose();
   }
-
-  SupabaseClient get _client => widget.client ?? Supabase.instance.client;
 
   void _message(String text) {
     if (!mounted) return;
@@ -128,8 +126,7 @@ class _MessageSetupCardState extends State<MessageSetupCard> {
     );
     if (ok != true || name.text.trim().isEmpty) return;
     try {
-      final id = await saveTemplate(
-        _client,
+      final id = await widget.api.save(
         id: current != null && current.mine && current.name == name.text.trim() ? current.id : null,
         name: name.text.trim(),
         text: _text.text,
@@ -157,7 +154,7 @@ class _MessageSetupCardState extends State<MessageSetupCard> {
     );
     if (ok != true) return;
     try {
-      await deleteTemplate(_client, t.id);
+      await widget.api.delete(t.id);
       await widget.onTemplatesChanged(null);
     } on PostgrestException catch (e) {
       _message(e.message);
@@ -291,10 +288,9 @@ Future<bool> sendContactMessage(
   SendSetup setup, {
   required DateTime today,
   required bool isAdmin,
-  SupabaseClient? supabase,
+  ContactApi api = const ContactApi(),
   WhatsAppLauncher launch = launchWhatsAppLink,
 }) async {
-  final c = supabase ?? Supabase.instance.client;
   final messenger = ScaffoldMessenger.of(context);
   void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
   final phone = client.phone;
@@ -318,7 +314,7 @@ Future<bool> sendContactMessage(
       link = generalCatalogLink(token);
     case CatalogChoice.own:
       try {
-        link = clientCatalogLink(await clientCatalogToken(c, client.id));
+        link = clientCatalogLink(await api.clientToken(client.id));
       } on PostgrestException catch (e) {
         if (!context.mounted) return false;
         final withoutLink = await showDialog<bool>(
@@ -353,7 +349,7 @@ Future<bool> sendContactMessage(
     return false;
   }
   try {
-    await markContact(c, client.id, 'enviado', detail: setupUsed.detail);
+    await api.mark(client.id, 'enviado', detail: setupUsed.detail);
   } catch (_) {
     say('Se abrió WhatsApp, pero sin señal no se guardó la marca "enviado".');
   }
