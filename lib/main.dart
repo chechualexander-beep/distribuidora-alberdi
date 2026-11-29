@@ -791,7 +791,7 @@ class _HomePageState extends State<HomePage> {
       actions: [
         HomeAction(Icons.receipt_long_outlined, 'Pedidos', () => _irA(1)),
         HomeAction(Icons.people_outline, 'Clientes', () => _abrir(const ClientsPage())),
-        HomeAction(Icons.campaign_outlined, 'Contactar', () => _abrir(const ContactTodayPage(isAdmin: true))),
+        HomeAction(Icons.campaign_outlined, 'Contactar', () => _abrir(const ContactTodayPage(isAdmin: true, canCampaigns: true))),
         HomeAction(Icons.point_of_sale, 'Venta especial', () => _abrir(const SpecialSalePage())),
         if (_puedeCatalogoGeneral)
           HomeAction(
@@ -852,7 +852,11 @@ class _HomePageState extends State<HomePage> {
       actions: [
         HomeAction(Icons.receipt_long_outlined, 'Pedidos', () => _abrir(const OrdersPage())),
         HomeAction(Icons.people_outline, 'Clientes', () => _abrir(const ClientsPage())),
-        HomeAction(Icons.campaign_outlined, 'Contactar', () => _abrir(const ContactTodayPage(isAdmin: false))),
+        HomeAction(
+          Icons.campaign_outlined,
+          'Contactar',
+          () => _abrir(ContactTodayPage(isAdmin: false, canCampaigns: _puedeCatalogoGeneral)),
+        ),
         HomeAction(Icons.inventory_2_outlined, 'Productos', () => _abrir(const ProductsPage())),
         HomeAction(Icons.local_shipping_outlined, 'Lo que llevamos', () => _abrir(const VehicleLoadPage())),
       ],
@@ -937,7 +941,7 @@ class _HomePageState extends State<HomePage> {
               HomeArea.ventas,
               '${r!.toContact}',
               'para contactar',
-              () => _abrir(const ContactTodayPage(isAdmin: true)),
+              () => _abrir(const ContactTodayPage(isAdmin: true, canCampaigns: true)),
             ),
           if (r?.envelopesDue != null)
             TodayItem(
@@ -972,7 +976,7 @@ class _HomePageState extends State<HomePage> {
           key: const Key('inicio-contactar'),
           borderRadius: BorderRadius.circular(12),
           onTap: () async {
-            await _abrir(const ContactTodayPage(isAdmin: false));
+            await _abrir(ContactTodayPage(isAdmin: false, canCampaigns: _puedeCatalogoGeneral));
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

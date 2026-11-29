@@ -128,7 +128,8 @@ function escribirSesion(clave, valor) {
   }
 }
 
-const textoEnlace = ({ tipo, token }) => `${tipo === 'general' ? 'general' : 'token'}=${token}`;
+const textoEnlace = ({ tipo, token, ref }) =>
+  `${tipo === 'general' ? 'general' : 'token'}=${token}${ref ? `&c=${ref}` : ''}`;
 
 /**
  * Enlace del hash (#token=… o #general=…). Se guarda en la pestaña y el hash vuelve a las rutas de
@@ -194,7 +195,7 @@ async function iniciar() {
         return null;
       });
       if (enlace.tipo === 'general') {
-        const adaptado = adaptarCatalogoGeneral(await obtenerCatalogoGeneral(enlace.token), { token: enlace.token });
+        const adaptado = adaptarCatalogoGeneral(await obtenerCatalogoGeneral(enlace.token, enlace.ref), { token: enlace.token });
         estado.modo = 'general';
         json = adaptado.json;
         estado.precios = adaptado.precios;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/network_status.dart' show isUncertainRequestError;
 import '../../core/whatsapp_link.dart';
 import '../clients/client_filters.dart';
+import 'campaigns_page.dart';
 import 'contact_data.dart';
 import 'contact_send.dart';
 import 'group_send_page.dart';
@@ -11,8 +12,17 @@ enum _Show { all, pending, done }
 
 /// "Contactar hoy": los que se visitan hoy y los de venta directa que se visitan mañana (avisarles hoy).
 class ContactTodayPage extends StatefulWidget {
-  const ContactTodayPage({super.key, required this.isAdmin, this.api = const ContactApi(), this.launch = launchWhatsAppLink});
+  const ContactTodayPage({
+    super.key,
+    required this.isAdmin,
+    this.canCampaigns = false,
+    this.api = const ContactApi(),
+    this.launch = launchWhatsAppLink,
+  });
   final bool isAdmin;
+
+  /// Administrador o preventista habilitado para catálogos generales.
+  final bool canCampaigns;
   final ContactApi api;
   final WhatsAppLauncher launch;
 
@@ -145,6 +155,19 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
       appBar: AppBar(
         title: const Text('Contactar clientes'),
         actions: [
+          if (widget.canCampaigns)
+            TextButton(
+              key: const Key('abrir-campanias'),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CampaignsPage(isAdmin: widget.isAdmin, api: widget.api, launch: widget.launch),
+                  ),
+                );
+                await _load();
+              },
+              child: const Text('Campañas'),
+            ),
           TextButton.icon(
             key: const Key('abrir-grupo'),
             onPressed: () => Navigator.of(context).push(

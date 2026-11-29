@@ -24,6 +24,7 @@ class ContactClient {
     this.lastOrder,
     this.done = const {},
     this.hasCatalog = false,
+    this.inCampaigns = const [],
   });
 
   final String id;
@@ -43,6 +44,9 @@ class ContactClient {
   /// Lo hecho hoy: enviado, respondio, visitado.
   final Set<String> done;
   final bool hasCatalog;
+
+  /// Campañas activas en las que ya está (solo en la lista para armar campañas).
+  final List<String> inCampaigns;
 
   bool get sent => done.contains('enviado');
   bool get handled => done.isNotEmpty;
@@ -69,6 +73,7 @@ class ContactClient {
     lastOrder: lastOrder,
     done: done ?? this.done,
     hasCatalog: hasCatalog,
+    inCampaigns: inCampaigns,
   );
 
   /// De contactar_dia o de una fila de la tabla clientes.
@@ -86,6 +91,7 @@ class ContactClient {
     lastOrder: DateTime.tryParse(json['ultimo_pedido']?.toString() ?? '')?.toLocal(),
     done: {for (final e in (json['hecho'] as List? ?? const [])) e.toString()},
     hasCatalog: json['tiene_catalogo'] == true,
+    inCampaigns: [for (final o in (json['en_campanias'] as List? ?? const [])) o.toString()],
   );
 }
 
@@ -325,4 +331,181 @@ class ContactApi {
   Future<String> save({String? id, required String name, required String text, bool shared = false}) =>
       saveTemplate(c, id: id, name: name, text: text, shared: shared);
   Future<void> delete(String id) => deleteTemplate(c, id);
+
+  // Campañas
+  Future<List<Campaign>> campaigns() async {
+    final Object? r = await c.rpc('campanias_listar', params: const {}, get: true);
+    return [for (final e in (r as List)) Campaign.fromJson(Map<String, dynamic>.from(e as Map))];
+  }
+
+  Future<CampaignDetail> campaign(String id) async {
+    final Object? r = await c.rpc('campania_detalle', params: {'p_id': id}, get: true);
+    if (r == null) throw StateError('La campaña ya no existe');
+    return CampaignDetail.fromJson(Map<String, dynamic>.from(r as Map));
+  }
+
+  Future<List<ContactClient>> candidates() async {
+    final Object? r = await c.rpc('campania_candidatos', params: const {}, get: true);
+    return [for (final e in (r as List)) ContactClient.fromJson(Map<String, dynamic>.from(e as Map))];
+  }
+
+  Future<String> saveCampaign({
+    String? id,
+    required String name,
+    String? catalogId,
+    required String message,
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) async {
+    final Object? r = await c.rpc('campania_guardar', params: {
+      'p_id': id,
+      'p_nombre': name,
+      'p_catalogo': catalogId,
+      'p_mensaje': message,
+      'p_agregar': add,
+      'p_quitar': remove,
+    });
+    return r.toString();
+  }
+
+  Future<void> campaignSent(String campaignId, String clientId) =>
+      c.rpc('campania_enviado', params: {'p_id': campaignId, 'p_cliente': clientId});
+  Future<void> finishCampaign(String id, {bool finish = true}) =>
+      c.rpc('campania_terminar', params: {'p_id': id, 'p_terminar': finish});
+  Future<void> deleteCampaign(String id) => c.rpc('campania_borrar', params: {'p_id': id});
+}
+
+/// Una campaña: un catálogo general + un mensaje + clientes elegidos.
+class Campaign {
+  const Campaign({
+    required this.id,
+    required this.name,
+    this.message = '',
+    this.creator,
+    this.catalogId,
+    this.catalogName,
+    this.token,
+    this.expiresAt,
+    this.state = 'activa',
+    this.total = 0,
+    this.sent = 0,
+    this.opened = 0,
+    this.ordered = 0,
+  });
+  final String id;
+  final String name;
+  final String message;
+  final String? creator;
+  final String? catalogId;
+  final String? catalogName;
+
+  /// Token del catálogo general (null: el catálogo se creó antes de guardar los enlaces).
+  final String? token;
+  final DateTime? expiresAt;
+
+  /// activa, vencida (el catálogo venció o se revocó) o terminada.
+  final String state;
+  final int total, sent, opened, ordered;
+
+  bool get active => state == 'activa';
+
+  factory Campaign.fromJson(Map<String, dynamic> j) {
+    int n(String k) => (j[k] as num?)?.toInt() ?? 0;
+    String? t(String k) => (j[k]?.toString().trim().isEmpty ?? true) ? null : j[k].toString();
+    return Campaign(
+      id: j['id'].toString(),
+      name: (j['nombre'] ?? '').toString(),
+      message: (j['mensaje'] ?? '').toString(),
+      creator: t('creador'),
+      catalogId: t('catalogo_id'),
+      catalogName: t('catalogo'),
+      token: t('token'),
+      expiresAt: DateTime.tryParse(j['vence_at']?.toString() ?? '')?.toLocal(),
+      state: (j['estado'] ?? 'activa').toString(),
+      total: n('total'),
+      sent: n('enviados'),
+      opened: n('abrieron'),
+      ordered: n('pidieron'),
+    );
+  }
+}
+
+/// Un cliente dentro de una campaña.
+class CampaignClient {
+  const CampaignClient({
+    required this.client,
+    required this.ref,
+    this.sentAt,
+    this.opens = 0,
+    this.lastOpen,
+    this.ordered = false,
+    this.contactedToday = false,
+    this.others = const [],
+  });
+  final ContactClient client;
+
+  /// Marca del cliente en el enlace ("&c=…"): así se sabe quién lo abrió.
+  final String ref;
+  final DateTime? sentAt;
+  final int opens;
+  final DateTime? lastOpen;
+  final bool ordered;
+  final bool contactedToday;
+
+  /// Otras campañas activas en las que está.
+  final List<String> others;
+
+  bool get sent => sentAt != null;
+
+  CampaignClient markSent() => CampaignClient(
+    client: client,
+    ref: ref,
+    sentAt: DateTime.now(),
+    opens: opens,
+    lastOpen: lastOpen,
+    ordered: ordered,
+    contactedToday: true,
+    others: others,
+  );
+
+  factory CampaignClient.fromJson(Map<String, dynamic> j) => CampaignClient(
+    client: ContactClient.fromJson(j),
+    ref: (j['ref'] ?? '').toString(),
+    sentAt: DateTime.tryParse(j['enviado_at']?.toString() ?? '')?.toLocal(),
+    opens: (j['aperturas'] as num?)?.toInt() ?? 0,
+    lastOpen: DateTime.tryParse(j['ultima_apertura']?.toString() ?? '')?.toLocal(),
+    ordered: j['pidio'] == true,
+    contactedToday: j['contactado_hoy'] == true,
+    others: [for (final o in (j['otras'] as List? ?? const [])) o.toString()],
+  );
+}
+
+class CampaignDetail {
+  const CampaignDetail(this.campaign, this.clients);
+  final Campaign campaign;
+  final List<CampaignClient> clients;
+
+  factory CampaignDetail.fromJson(Map<String, dynamic> j) => CampaignDetail(
+    Campaign.fromJson(j),
+    [for (final e in (j['clientes'] as List? ?? const [])) CampaignClient.fromJson(Map<String, dynamic>.from(e as Map))],
+  );
+}
+
+/// Enlace del catálogo general de la campaña con la marca del cliente.
+String campaignLink(String generalLink, String ref) => ref.isEmpty ? generalLink : '$generalLink&c=$ref';
+
+/// Ayudas para armar la lista: cómo le vendemos.
+enum ModeFilter { all, presale, direct }
+
+bool matchesMode(ContactClient c, ModeFilter mode) => switch (mode) {
+  ModeFilter.all => true,
+  ModeFilter.presale => c.saleMode == 'preventa' || c.saleMode == 'mixta',
+  ModeFilter.direct => c.saleMode == 'venta_directa' || c.saleMode == 'mixta',
+};
+
+/// Los que no compran hace [days] días o más (o nunca compraron).
+bool notOrderedSince(ContactClient c, int days, {DateTime? now}) {
+  final last = c.lastOrder;
+  if (last == null) return true;
+  return (now ?? DateTime.now()).difference(last).inDays >= days;
 }

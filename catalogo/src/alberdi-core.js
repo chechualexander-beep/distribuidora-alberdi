@@ -8,9 +8,12 @@ import { formatearPrecio, esWhatsappValido } from './core.js';
 export const REGEX_TOKEN = /^[a-f0-9]{64}$/;
 const REGEX_FOTO = /^[a-f0-9-]{36}\/[0-9]+\.jpg$/;
 
+export const REGEX_REF = /^[a-f0-9]{12}$/;
+
 /**
  * Enlace de Alberdi en el hash: "#token=<64 hex>" (catálogo del cliente) o "#general=<64 hex>"
  * (catálogo general del preventista). Devuelve { tipo: 'cliente' | 'general', token } o null.
+ * Desde una campaña el general trae la marca del cliente ("&c=<12 hex>"): se agrega como `ref`.
  */
 export function enlaceDesdeHash(hash) {
   const texto = typeof hash === 'string' ? hash.replace(/^#/, '') : '';
@@ -18,7 +21,10 @@ export function enlaceDesdeHash(hash) {
   const params = new URLSearchParams(texto);
   for (const [clave, tipo] of [['token', 'cliente'], ['general', 'general']]) {
     const token = params.get(clave) ?? '';
-    if (REGEX_TOKEN.test(token)) return { tipo, token };
+    if (REGEX_TOKEN.test(token)) {
+      const ref = params.get('c') ?? '';
+      return tipo === 'general' && REGEX_REF.test(ref) ? { tipo, token, ref } : { tipo, token };
+    }
   }
   return null;
 }

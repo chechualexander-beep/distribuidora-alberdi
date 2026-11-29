@@ -74,7 +74,10 @@ class _DesktopHomeState extends State<DesktopHome> {
 
   Widget _page() => switch (_selected) {
     'Clientes' => const ClientsPage(),
-    'Contactar' => ContactTodayPage(isAdmin: widget.isAdmin),
+    'Contactar' => ContactTodayPage(
+      isAdmin: widget.isAdmin,
+      canCampaigns: widget.isAdmin || widget.canGeneralCatalog,
+    ),
     'Productos' => const ProductsPage(),
     'Pedidos' => const OrdersPage(),
     'Mis comisiones' => const MyCommissionsPage(),

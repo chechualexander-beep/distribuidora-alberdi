@@ -53,6 +53,7 @@ class MessageSetupCard extends StatefulWidget {
     required this.onTemplatesChanged,
     this.api = const ContactApi(),
     this.isAdmin = false,
+    this.showCatalog = true,
   });
 
   final SendSetup setup;
@@ -64,6 +65,9 @@ class MessageSetupCard extends StatefulWidget {
   final Future<void> Function(String? selectId) onTemplatesChanged;
   final ContactApi api;
   final bool isAdmin;
+
+  /// false en las campañas (el catálogo se elige aparte).
+  final bool showCatalog;
 
   @override
   State<MessageSetupCard> createState() => _MessageSetupCardState();
@@ -228,6 +232,7 @@ class _MessageSetupCardState extends State<MessageSetupCard> {
                   ),
               ],
             ),
+            if (widget.showCatalog) ...[
             const Divider(height: 16),
             Text('Catálogo', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
@@ -273,6 +278,7 @@ class _MessageSetupCardState extends State<MessageSetupCard> {
                       ],
                       onChanged: (id) => widget.onChanged(s.copyWith(general: withLink.firstWhere((c) => c.id == id))),
                     ),
+            ],
           ],
         ),
       ),

@@ -45,7 +45,15 @@ export function obtenerPresentacion() {
   return rpc('obtener_presentacion_catalogo', {});
 }
 
-export function obtenerCatalogoGeneral(token) {
+/** Con `ref` (enlace de una campaña) además cuenta que ese cliente lo abrió. */
+export async function obtenerCatalogoGeneral(token, ref) {
+  if (ref) {
+    try {
+      return await rpc('obtener_catalogo_general', { p_token: token, p_ref: ref });
+    } catch {
+      // Si la base todavía no tiene las campañas (o falló solo el conteo), se abre igual sin contar.
+    }
+  }
   return rpc('obtener_catalogo_general', { p_token: token });
 }
 

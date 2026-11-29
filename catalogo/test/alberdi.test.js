@@ -87,6 +87,9 @@ test('enlace: cliente (#token=) y general (#general=)', () => {
   assert.deepEqual(enlaceDesdeHash(`#token=${token}`), { tipo: 'cliente', token });
   assert.deepEqual(enlaceDesdeHash(`#general=${token}`), { tipo: 'general', token });
   assert.equal(enlaceDesdeHash('#general=corto'), null);
+  assert.deepEqual(enlaceDesdeHash(`#general=${token}&c=0123456789ab`), { tipo: 'general', token, ref: '0123456789ab' });
+  assert.deepEqual(enlaceDesdeHash(`#general=${token}&c=malo`), { tipo: 'general', token });
+  assert.deepEqual(enlaceDesdeHash(`#token=${token}&c=0123456789ab`), { tipo: 'cliente', token });
   assert.equal(enlaceDesdeHash('#/pedido'), null);
   assert.equal(tokenDesdeHash(`#general=${token}`), null, 'un enlace general nunca se usa como de cliente');
 });

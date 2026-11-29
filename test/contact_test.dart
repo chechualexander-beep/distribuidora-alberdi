@@ -1,4 +1,5 @@
 import 'package:distribuidora_alberdi/core/app_config.dart';
+import 'package:distribuidora_alberdi/features/contacts/campaigns_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_data.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_today_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/group_send_page.dart';
@@ -120,6 +121,64 @@ void main() {
     expect(find.text(' Enviado'), findsOneWidget);
     expect(find.text('Faltan 1'), findsOneWidget);
   });
+
+  test('campañas: estado, por cliente y ayudas', () {
+    final camp = Campaign.fromJson({
+      'id': 'k1', 'nombre': 'Recuperar jueves', 'estado': 'activa', 'token': 'a' * 64,
+      'total': 3, 'enviados': 1, 'abrieron': 1, 'pidieron': 0, 'vence_at': '2026-12-03T20:00:00Z',
+    });
+    expect(camp.active, isTrue);
+    expect(camp.sent, 1);
+    final cc = CampaignClient.fromJson({
+      ...cliente('c1', 'Kiosco', dia: 4),
+      'ref': '0123456789ab', 'aperturas': 2, 'pidio': true, 'otras': ['Gaseosas'],
+    });
+    expect(cc.opens, 2);
+    expect(cc.ordered, isTrue);
+    expect(cc.others, ['Gaseosas']);
+    expect(cc.markSent().sent, isTrue);
+    expect(campaignLink('https://x.test#general=t', 'ref'), 'https://x.test#general=t&c=ref');
+    final directa = ContactClient.fromJson(cliente('d', 'D', modo: 'venta_directa'));
+    final mixta = ContactClient.fromJson(cliente('m', 'M', modo: 'mixta'));
+    final pre = ContactClient.fromJson(cliente('p', 'P'));
+    expect([directa, mixta, pre].where((c) => matchesMode(c, ModeFilter.direct)).map((c) => c.id), ['d', 'm']);
+    expect([directa, mixta, pre].where((c) => matchesMode(c, ModeFilter.presale)).map((c) => c.id), ['m', 'p']);
+    // cliente() trae último pedido el 23/11.
+    expect(notOrderedSince(pre, 30, now: DateTime(2026, 12, 1)), isFalse);
+    expect(notOrderedSince(pre, 7, now: DateTime(2026, 12, 1)), isTrue);
+    expect(notOrderedSince(ContactClient.fromJson({'id': 'n', 'nombre_comercio': 'N'}), 30), isTrue);
+  });
+
+  testWidgets('campaña: Enviar manda el enlace con la marca del cliente y lo deja enviado', (tester) async {
+    final api = FakeContactApi(ContactDay.fromJson({'hoy': lunes}));
+    api.detalle = CampaignDetail.fromJson({
+      'id': 'k1', 'nombre': 'Recuperar jueves', 'estado': 'activa', 'token': 'a' * 64, 'catalogo': 'Promo jueves',
+      'mensaje': 'Hola {nombre}! El jueves pasamos: {enlace}',
+      'clientes': [
+        {...cliente('c1', 'Kiosco La Esquina', dia: 4, duenio: 'Ana'), 'ref': '0123456789ab'},
+        {...cliente('c2', 'Bar El Tano', dia: 4, tel: null), 'ref': 'ba9876543210'},
+      ],
+    });
+    final abiertos = <Uri>[];
+    await tester.pumpWidget(MaterialApp(
+      home: CampaignDetailPage(campaignId: 'k1', isAdmin: false, api: api, launch: (uri) async {
+        abiertos.add(uri);
+        return true;
+      }),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('0/2'), findsOneWidget);
+    expect(find.text('sin celular'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('campania-siguiente')));
+    await tester.pumpAndSettle();
+    final texto = abiertos.single.queryParameters['text']!;
+    expect(texto, startsWith('Hola Ana! El jueves pasamos: '));
+    expect(texto, endsWith('#general=${'a' * 64}&c=0123456789ab'));
+    expect(api.llamadas, ['campaña k1 c1']);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.textContaining('enviado, no lo abrió'), findsOneWidget);
+    expect(find.byKey(const Key('campania-siguiente')), findsNothing); // el otro no tiene celular
+  });
 }
 
 class FakeContactApi extends ContactApi {
@@ -149,4 +208,10 @@ class FakeContactApi extends ContactApi {
   @override
   Future<void> mark(String clientId, String state, {bool remove = false, String? detail}) async =>
       llamadas.add('$state $clientId');
+
+  CampaignDetail? detalle;
+  @override
+  Future<CampaignDetail> campaign(String id) async => detalle!;
+  @override
+  Future<void> campaignSent(String campaignId, String clientId) async => llamadas.add('campaña $campaignId $clientId');
 }
