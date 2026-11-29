@@ -455,6 +455,12 @@ https://www.google.com/maps/search/?api=1&query=$latitud,$longitud
               titulo: 'Día de visita',
               valor: nombreDiaVisita(diaVisitaCliente(widget.cliente)),
             ),
+            if (widget.cliente.containsKey('modo_venta'))
+              _DatoCliente(
+                icono: Icons.local_shipping_outlined,
+                titulo: 'Cómo le vendemos',
+                valor: modosVenta[modoVentaCliente(widget.cliente)]!,
+              ),
             _DatoCliente(
               icono: Icons.notes_outlined,
               titulo: 'Observaciones',

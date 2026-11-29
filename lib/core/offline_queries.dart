@@ -209,6 +209,12 @@ Future<PreparacionSinConexion> prepararSinConexion(
     // Lo que lleva el vehículo ("Lo que llevamos" y la venta directa sin señal).
     await c.rpc('stock_vehiculo_disponible', params: const {}, get: true);
   } catch (_) {}
+  for (final rpc in const ['contactar_dia', 'mensajes_listar']) {
+    try {
+      // "Contactar clientes" sin señal: la lista del día y los mensajes guardados.
+      await c.rpc(rpc, params: const {}, get: true);
+    } catch (_) {}
+  }
 
 
   final tareas = <Future<void> Function()>[

@@ -27,6 +27,7 @@ class _NewClientPageState extends State<NewClientPage> {
   final _observacionesController = TextEditingController();
 
   int? _diaVisita;
+  String _modoVenta = 'preventa';
   String? _clienteId;
   bool _guardando = false;
   double? _latitud;
@@ -100,6 +101,7 @@ class _NewClientPageState extends State<NewClientPage> {
       'localidad': _textoOpcional(_localidadController),
       'zona': _textoOpcional(_zonaController),
       'dia_visita': _diaVisita,
+      'modo_venta': _modoVenta,
       'observaciones': _textoOpcional(_observacionesController),
       'latitud': _latitud,
       'longitud': _longitud,
@@ -327,6 +329,11 @@ class _NewClientPageState extends State<NewClientPage> {
                 onChanged: _guardando
                     ? null
                     : (dia) => setState(() => _diaVisita = dia),
+              ),
+              const SizedBox(height: 16),
+              SaleModeField(
+                value: _modoVenta,
+                onChanged: _guardando ? null : (modo) => setState(() => _modoVenta = modo),
               ),
               const SizedBox(height: 16),
               TextFormField(

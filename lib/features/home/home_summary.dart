@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_config.dart';
+import '../contacts/contact_data.dart';
 import '../stock/stock_data.dart';
 
 /// Lo pendiente del día para la tarjeta "Hoy" del inicio. Cada número es null si no se pudo leer.
@@ -18,6 +19,7 @@ class HomeSummary {
     this.salaryDue,
     this.envelopesDue,
     this.toReorder,
+    this.toContact,
     required this.at,
     this.cached = false,
   });
@@ -40,6 +42,9 @@ class HomeSummary {
   /// Productos "Para reponer".
   final int? toReorder;
 
+  /// Clientes para contactar hoy que todavía no tienen ninguna marca.
+  final int? toContact;
+
   /// Cuándo se leyó.
   final DateTime at;
 
@@ -56,6 +61,7 @@ class HomeSummary {
     'sueldo': salaryDue,
     'sobres': envelopesDue,
     'reponer': toReorder,
+    'contactar': toContact,
     'at': at.toIso8601String(),
   };
 
@@ -69,6 +75,7 @@ class HomeSummary {
     salaryDue: (json['sueldo'] as num?)?.toDouble(),
     envelopesDue: (json['sobres'] as num?)?.toDouble(),
     toReorder: json['reponer'] as int?,
+    toContact: json['contactar'] as int?,
     at: DateTime.tryParse(json['at']?.toString() ?? '') ?? DateTime.now(),
     cached: cached,
   );
@@ -142,6 +149,7 @@ Future<HomeSummary> fetchHomeSummary(SupabaseClient client, {required bool admin
         final List<dynamic> rows = await client.rpc('stock_reponer', params: const {'p_todos': false}, get: true);
         return rows.length;
       }),
+      _count(() async => (await fetchContactDay(client)).pending),
       _count(() async {
         final List<dynamic> estado = await client.rpc('stock_estado', params: const {}, get: true);
         return estado.where((raw) {
@@ -156,7 +164,8 @@ Future<HomeSummary> fetchHomeSummary(SupabaseClient client, {required bool admin
       toDeliver: results[1] as int?,
       tripOpen: vehicle?.tripOpen,
       tripSince: vehicle?.openedAt,
-      negatives: results[5] as int?,
+      negatives: results[6] as int?,
+      toContact: results[5] as int?,
       toReorder: results[4] as int?,
       salaryDue: _salaryDue(results[3] as Map<String, dynamic>?),
       envelopesDue: _envelopesDue(results[3] as Map<String, dynamic>?),
@@ -177,6 +186,7 @@ Future<HomeSummary> fetchHomeSummary(SupabaseClient client, {required bool admin
                   .count(CountOption.exact);
               return r.count;
             }),
+      toContact: await _count(() async => (await fetchContactDay(client)).pending),
       at: now,
     );
   }

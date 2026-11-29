@@ -26,6 +26,7 @@ class _EditClientPageState extends State<EditClientPage> {
   late final TextEditingController _observacionesController;
 
   int? _diaVisita;
+  String _modoVenta = 'preventa';
   bool _guardando = false;
   double? _latitud;
   double? _longitud;
@@ -38,6 +39,7 @@ class _EditClientPageState extends State<EditClientPage> {
   void initState() {
     super.initState();
     _diaVisita = diaVisitaCliente(widget.cliente);
+    _modoVenta = modoVentaCliente(widget.cliente);
     _latitud = double.tryParse(widget.cliente['latitud']?.toString() ?? '');
 
     _longitud = double.tryParse(widget.cliente['longitud']?.toString() ?? '');
@@ -153,6 +155,7 @@ class _EditClientPageState extends State<EditClientPage> {
             'localidad': _textoOpcional(_localidadController),
             'zona': _textoOpcional(_zonaController),
             'dia_visita': _diaVisita,
+            if (widget.cliente.containsKey('modo_venta')) 'modo_venta': _modoVenta,
             'observaciones': _textoOpcional(_observacionesController),
             'latitud': _latitud,
             'longitud': _longitud,
@@ -405,6 +408,11 @@ class _EditClientPageState extends State<EditClientPage> {
                 onChanged: _guardando
                     ? null
                     : (dia) => setState(() => _diaVisita = dia),
+              ),
+              const SizedBox(height: 16),
+              SaleModeField(
+                value: _modoVenta,
+                onChanged: _guardando ? null : (modo) => setState(() => _modoVenta = modo),
               ),
               const SizedBox(height: 16),
               TextFormField(

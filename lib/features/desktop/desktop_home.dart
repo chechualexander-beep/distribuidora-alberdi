@@ -25,6 +25,7 @@ import '../finance/finance_data.dart' show pesos;
 import '../finance/finance_dashboard_page.dart';
 import '../sales/special_sale_page.dart';
 import '../calculator/calculator_page.dart';
+import '../contacts/contact_today_page.dart';
 
 class DesktopHome extends StatefulWidget {
   const DesktopHome({
@@ -73,6 +74,7 @@ class _DesktopHomeState extends State<DesktopHome> {
 
   Widget _page() => switch (_selected) {
     'Clientes' => const ClientsPage(),
+    'Contactar' => ContactTodayPage(isAdmin: widget.isAdmin),
     'Productos' => const ProductsPage(),
     'Pedidos' => const OrdersPage(),
     'Mis comisiones' => const MyCommissionsPage(),
@@ -157,6 +159,8 @@ class _DesktopHomeState extends State<DesktopHome> {
                       ),
                       if ((r?.toReorder ?? 0) > 0)
                         TodayItem(HomeArea.reparto, '${r!.toReorder}', 'para reponer', () => _go('Stock')),
+                      if ((r?.toContact ?? 0) > 0)
+                        TodayItem(HomeArea.ventas, '${r!.toContact}', 'para contactar', () => _go('Contactar')),
                       if (r?.envelopesDue != null)
                         TodayItem(
                           HomeArea.plata,
@@ -283,6 +287,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                       group('VENTAS', HomeArea.ventas),
                       link('Pedidos', Icons.receipt_long_outlined, area: HomeArea.ventas),
                       link('Clientes', Icons.people_outline, area: HomeArea.ventas),
+                      link('Contactar', Icons.campaign_outlined, area: HomeArea.ventas, badge: r?.toContact),
                       if (widget.isAdmin) link('Venta especial', Icons.point_of_sale, area: HomeArea.ventas),
                       if (!widget.isAdmin) link('Productos', Icons.inventory_2_outlined, area: HomeArea.ventas),
                       if (!widget.isAdmin)

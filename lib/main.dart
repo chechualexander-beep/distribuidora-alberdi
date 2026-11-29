@@ -48,6 +48,7 @@ import 'features/finance/finance_data.dart' show pesos;
 import 'features/finance/finance_dashboard_page.dart';
 import 'features/sales/special_sale_page.dart';
 import 'features/calculator/calculator_page.dart';
+import 'features/contacts/contact_today_page.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 final _localAuthentication = LocalAuthentication();
@@ -768,6 +769,7 @@ class _HomePageState extends State<HomePage> {
                   _tarjetaHoy(resumen)
                 else if (resumen?.weekOrders != null)
                   _semana(resumen!),
+                if (!esAdministrador && (resumen?.toContact ?? 0) > 0) _paraContactar(resumen!.toContact!),
                 // Nuevo pedido debajo de lo de "sin señal": más cerca del pulgar.
                 const PendingOrdersCard(),
                 const OfflinePrepCard(),
@@ -789,6 +791,7 @@ class _HomePageState extends State<HomePage> {
       actions: [
         HomeAction(Icons.receipt_long_outlined, 'Pedidos', () => _irA(1)),
         HomeAction(Icons.people_outline, 'Clientes', () => _abrir(const ClientsPage())),
+        HomeAction(Icons.campaign_outlined, 'Contactar', () => _abrir(const ContactTodayPage(isAdmin: true))),
         HomeAction(Icons.point_of_sale, 'Venta especial', () => _abrir(const SpecialSalePage())),
         if (_puedeCatalogoGeneral)
           HomeAction(
@@ -849,6 +852,7 @@ class _HomePageState extends State<HomePage> {
       actions: [
         HomeAction(Icons.receipt_long_outlined, 'Pedidos', () => _abrir(const OrdersPage())),
         HomeAction(Icons.people_outline, 'Clientes', () => _abrir(const ClientsPage())),
+        HomeAction(Icons.campaign_outlined, 'Contactar', () => _abrir(const ContactTodayPage(isAdmin: false))),
         HomeAction(Icons.inventory_2_outlined, 'Productos', () => _abrir(const ProductsPage())),
         HomeAction(Icons.local_shipping_outlined, 'Lo que llevamos', () => _abrir(const VehicleLoadPage())),
       ],
@@ -928,6 +932,13 @@ class _HomePageState extends State<HomePage> {
           ),
           if ((r?.toReorder ?? 0) > 0)
             TodayItem(HomeArea.reparto, '${r!.toReorder}', 'para reponer', () => _irA(3)),
+          if ((r?.toContact ?? 0) > 0)
+            TodayItem(
+              HomeArea.ventas,
+              '${r!.toContact}',
+              'para contactar',
+              () => _abrir(const ContactTodayPage(isAdmin: true)),
+            ),
           if (r?.envelopesDue != null)
             TodayItem(
               HomeArea.plata,
@@ -945,6 +956,41 @@ class _HomePageState extends State<HomePage> {
               alert: true,
             ),
         ],
+      ),
+    );
+  }
+
+  /// Preventista: "Para contactar hoy: 8 clientes" (abre la lista del día).
+  Widget _paraContactar(int n) {
+    final colors = AreaColors.of(context, HomeArea.ventas);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.fondo,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: const Key('inicio-contactar'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            await _abrir(const ContactTodayPage(isAdmin: false));
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(Icons.campaign_outlined, color: colors.texto),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Para contactar hoy: $n ${n == 1 ? 'cliente' : 'clientes'}',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: colors.texto),
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colors.texto),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

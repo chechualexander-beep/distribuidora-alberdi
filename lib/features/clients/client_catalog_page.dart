@@ -117,6 +117,12 @@ class _ClientCatalogPageState extends State<ClientCatalogPage> {
                     config?['token_hash']
             ? stored
             : null;
+        // Desde la 1.21.0 el enlace queda guardado en el servidor: se ve en cualquier aparato.
+        final guardado = config?['enlace']?.toString();
+        final sitio = _catalogUri();
+        if (_link == null && _hasToken && guardado != null && guardado.isNotEmpty && sitio != null) {
+          _link = sitio.replace(fragment: 'token=$guardado').toString();
+        }
       });
     } catch (_) {
       if (mounted) {

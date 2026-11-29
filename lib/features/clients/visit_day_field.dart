@@ -29,3 +29,27 @@ class VisitDayField extends StatelessWidget {
         : (dia) => onChanged!(dia == 0 ? null : dia),
   );
 }
+
+class SaleModeField extends StatelessWidget {
+  const SaleModeField({super.key, required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<String>(
+    key: const Key('modo-venta'),
+    initialValue: modosVenta.containsKey(value) ? value : 'preventa',
+    isExpanded: true,
+    decoration: const InputDecoration(
+      labelText: 'Cómo le vendemos',
+      helperText: 'A los de venta directa se les avisa el día anterior a la visita',
+      prefixIcon: Icon(Icons.local_shipping_outlined),
+      border: OutlineInputBorder(),
+    ),
+    items: [
+      for (final modo in modosVenta.entries)
+        DropdownMenuItem(value: modo.key, child: Text(modo.value, overflow: TextOverflow.ellipsis)),
+    ],
+    onChanged: onChanged == null ? null : (modo) => onChanged!(modo ?? 'preventa'),
+  );
+}

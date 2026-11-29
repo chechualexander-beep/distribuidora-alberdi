@@ -15,6 +15,21 @@ int? diaVisitaCliente(Map<String, dynamic> cliente) =>
 
 String nombreDiaVisita(int? dia) => diasVisita[dia] ?? 'Sin asignar';
 
+/// Cómo le vendemos: preventa, venta directa (del vehículo, sin pedido previo) o las dos.
+const modosVenta = <String, String>{
+  'preventa': 'Preventa',
+  'venta_directa': 'Venta directa',
+  'mixta': 'Venta directa y a veces preventa',
+};
+
+String modoVentaCliente(Map<String, dynamic> cliente) {
+  final modo = cliente['modo_venta']?.toString();
+  return modosVenta.containsKey(modo) ? modo! : 'preventa';
+}
+
+/// A los de venta directa (y mixta) se les avisa el día anterior a la visita.
+bool seAvisaAntes(String modo) => modo == 'venta_directa' || modo == 'mixta';
+
 String normalizarCliente(Object? valor) => sinAcentos(valor);
 
 // Conjuntos vacíos significan todos; texto vacío significa sin localidad/zona;
