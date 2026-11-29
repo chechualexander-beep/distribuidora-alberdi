@@ -24,6 +24,16 @@ pedido con cantidades), pero los datos y el pedido van contra Supabase con el en
 - El enlace queda guardado solo en el teléfono donde se generó; si se pierde, se genera uno
   igual y se revoca el anterior.
 
+## Ofertas y compras del cliente (1.19.0)
+
+- Oferta: un producto que en ese catálogo sale más barato que la lista base. Los dos catálogos mandan
+  `precio_antes` (el de la base) y Vitrina lo muestra tachado y en el carril "Ofertas de la semana".
+  En el general se puede apagar (`mostrar_precio_antes`).
+- Catálogo del cliente: `habituales` (lo que más llevó en 60 días) arma el carril "Lo que comprás siempre";
+  `ultimo_pedido` alimenta "Repetir mi último pedido" (carga esas cantidades con los precios de hoy).
+- Catálogo general: nombre editable (`editar_catalogo_general`), borrar vencidos o revocados
+  (`borrar_catalogos_generales`) y cantidad de aperturas.
+
 ## Apariencia (administrador)
 
 App → **Catálogo general** → **Apariencia del catálogo**. Vale para todos los catálogos:

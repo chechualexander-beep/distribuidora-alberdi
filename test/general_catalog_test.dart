@@ -1,5 +1,6 @@
 import 'package:distribuidora_alberdi/core/app_config.dart';
 import 'package:distribuidora_alberdi/core/whatsapp_link.dart';
+import 'package:distribuidora_alberdi/features/catalog/general_catalog_page.dart';
 import 'package:distribuidora_alberdi/features/catalog/new_general_catalog_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +43,16 @@ void main() {
     expect(
       normalizeArgentineWhatsApp('123', nationalMobileConfirmed: true),
       isNull,
+    );
+  });
+
+  test('cuántas veces se abrió un catálogo general', () {
+    expect(generalCatalogUsage({'aperturas': 0}), 'Todavía nadie lo abrió');
+    expect(generalCatalogUsage({'aperturas': 1}), 'Abierto 1 vez');
+    final last = DateTime(2026, 11, 25, 14, 5);
+    expect(
+      generalCatalogUsage({'aperturas': 34, 'ultima_apertura': last.toUtc().toIso8601String()}),
+      'Abierto 34 veces · último 25/11 14:05',
     );
   });
 }

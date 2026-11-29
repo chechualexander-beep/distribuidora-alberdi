@@ -41,7 +41,10 @@ class NewGeneralCatalogPage extends StatefulWidget {
 }
 
 class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
-  final _name = TextEditingController(text: 'Catálogo general');
+  final _name = TextEditingController();
+
+  /// Ofertas: mostrar tachado el precio de la lista base.
+  bool _showBefore = true;
   final _whatsapp = TextEditingController();
   final _categoryRules = <String, String>{};
   final _productRules = <String, String>{};
@@ -56,6 +59,7 @@ class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
     final from = widget.copyFrom;
     if (from != null) {
       _name.text = from['nombre']?.toString() ?? _name.text;
+      _showBefore = from['mostrar_precio_antes'] != false;
       _base = from['base']?.toString();
       _whatsapp.text = from['whatsapp']?.toString() ?? '';
       _categoryRules.addAll(
@@ -123,7 +127,7 @@ class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
     if (_saving) return;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      _message('Poné un nombre al catálogo.');
+      _message('Poné un nombre para reconocerlo (por ejemplo, la zona).');
       return;
     }
     if (_base == null) {
@@ -150,6 +154,7 @@ class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
           'p_categorias': _categoryRules,
           'p_productos': _productRules,
           'p_whatsapp': number,
+          'p_mostrar_precio_antes': _showBefore,
         },
       );
       final result = Map<String, dynamic>.from(response as Map);
@@ -208,8 +213,8 @@ class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
                     enabled: !_saving,
                     maxLength: 60,
                     decoration: const InputDecoration(
-                      labelText: 'Nombre (lo ve el cliente)',
-                      hintText: 'Ej.: Ofertas de la semana',
+                      labelText: 'Nombre (para reconocerlo; el cliente no lo ve)',
+                      hintText: 'Ej.: Zona lejana · Leales',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -268,6 +273,17 @@ class _NewGeneralCatalogPageState extends State<NewGeneralCatalogPage> {
                   ),
                   const Text(
                     'La excepción de producto tiene prioridad sobre la categoría.',
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    key: const Key('mostrar-precio-antes'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Mostrar el precio de antes en las ofertas'),
+                    subtitle: const Text(
+                      'Lo que sale más barato que la lista base aparece en "Ofertas de la semana" con el precio de la base tachado.',
+                    ),
+                    value: _showBefore,
+                    onChanged: _saving ? null : (v) => setState(() => _showBefore = v),
                   ),
                   const SizedBox(height: 20),
                   TextField(

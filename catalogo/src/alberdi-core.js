@@ -68,6 +68,9 @@ function adaptarProductos(lista) {
       .join(' · ');
     if (detalle) producto.descripcion = Array.from(detalle).slice(0, 200).join('');
     if (typeof p.foto_path === 'string' && REGEX_FOTO.test(p.foto_path)) producto.miniatura = p.foto_path;
+    // Oferta: el servidor manda el precio de la lista base solo si es mayor (se muestra tachado).
+    const antes = Math.round(Number(p.precio_antes) * 100);
+    if (Number.isSafeInteger(antes) && antes > centavos) producto.precio_anterior_centavos = antes;
     productos.push(producto);
   }
   return { productos, precios, codigos };
@@ -77,20 +80,41 @@ function comercioAlberdi(id, hoy) {
   return { id, nombre: 'Distribuidora Alberdi', tema: 'alberdi', actualizado: hoy };
 }
 
+/** [{ id, cantidad }] válidos y que estén en el catálogo; cantidades enteras > 0. */
+function adaptarCompras(lista, ids) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  const out = [];
+  for (const c of lista) {
+    const id = typeof c?.id === 'string' ? c.id : null;
+    const cantidad = Math.round(Number(c?.cantidad));
+    if (!id || !ids.has(id) || vistos.has(id) || !Number.isSafeInteger(cantidad) || cantidad < 1) continue;
+    vistos.add(id);
+    out.push({ id, cantidad: Math.min(cantidad, 999) });
+  }
+  return out;
+}
+
 /**
  * Respuesta de obtener_catalogo_cliente -> { json (formato Vitrina), precios (id -> precio original),
- * cliente, venceAt }. Omite productos sin precio válido.
+ * cliente, venceAt, compras: { habituales, ultimo } }. Omite productos sin precio válido.
+ * habituales: lo que más llevó en 60 días; ultimo: su último pedido entregado (para repetirlo).
  */
 export function adaptarCatalogo(respuesta, { token, hoy = hoyArgentina() }) {
   if (!respuesta || typeof respuesta !== 'object' || !Array.isArray(respuesta.productos)) {
     throw new Error('Respuesta de catálogo inválida');
   }
   const { productos, precios } = adaptarProductos(respuesta.productos);
+  const ids = new Set(productos.map((p) => p.id));
   return {
     json: { formato: 1, comercio: comercioAlberdi(`alberdi-${token.slice(0, 16)}`, hoy), productos },
     precios,
     cliente: String(respuesta.nombre_comercio ?? '').trim(),
     venceAt: respuesta.vence_at ?? null,
+    compras: {
+      habituales: adaptarCompras(respuesta.habituales, ids).slice(0, 12),
+      ultimo: adaptarCompras(respuesta.ultimo_pedido, ids),
+    },
   };
 }
 

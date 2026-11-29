@@ -102,6 +102,7 @@ const estado = {
   cliente: '',
   venceAt: null,
   precios: new Map(), // id -> precio original (precio_visto)
+  compras: { habituales: [], ultimo: [] }, // catálogo del cliente: lo que más lleva y su último pedido
   pendiente: null, // pedido enviado sin respuesta confirmada: se reintenta con el mismo UUID
   enviando: false,
   exito: null,
@@ -206,6 +207,7 @@ async function iniciar() {
         estado.precios = adaptado.precios;
         estado.cliente = adaptado.cliente;
         estado.venceAt = adaptado.venceAt;
+        estado.compras = adaptado.compras;
       }
       json = aplicarPresentacion(json, await presentacion);
     }
@@ -573,12 +575,30 @@ function construirInicio(mensajes) {
   crearChip(null, 'Todos');
   for (const categoria of obtenerCategorias(estado.productos)) crearChip(categoria, categoria);
 
-  // Carriles.
+  // Carriles: lo que compra siempre (catálogo del cliente), ofertas y novedades.
   refs.carriles = h('div', { clase: 'carriles' });
   const novedades = productosNovedades(estado.productos);
   const ofertas = productosOfertas(estado.productos);
-  if (novedades.length > 0) refs.carriles.append(crearCarril('Novedades', 'Nuevo', novedades));
-  if (ofertas.length > 0) refs.carriles.append(crearCarril('Ofertas', 'Oferta', ofertas));
+  const habituales = estado.compras.habituales
+    .map((c) => ({ producto: estado.porId.get(c.id), cantidad: c.cantidad }))
+    .filter((c) => c.producto);
+  if (habituales.length > 0) {
+    const cantidades = new Map(habituales.map((c) => [c.producto.id, c.cantidad]));
+    const carril = crearCarril(
+      'Lo que comprás siempre',
+      (p) => `Llevaste ${cantidades.get(p.id)}`,
+      habituales.map((c) => c.producto),
+      'compras',
+    );
+    if (estado.compras.ultimo.some((c) => estado.porId.has(c.id))) {
+      const repetir = h('button', { clase: 'btn-secundario btn-repetir', type: 'button', texto: 'Repetir mi último pedido' });
+      repetir.addEventListener('click', repetirUltimoPedido);
+      carril.querySelector('h2').after(repetir);
+    }
+    refs.carriles.append(carril);
+  }
+  if (ofertas.length > 0) refs.carriles.append(crearCarril('Ofertas de la semana', 'Oferta', ofertas, 'ofertas'));
+  if (novedades.length > 0) refs.carriles.append(crearCarril('Novedades', 'Nuevo', novedades, 'novedades'));
 
   // Lista completa.
   const lista = h('ul', { clase: 'filas' });
@@ -625,8 +645,9 @@ function construirInicio(mensajes) {
   return refs.inicio;
 }
 
-function crearCarril(titulo, textoInsignia, productos) {
-  const idTitulo = `titulo-${titulo.toLowerCase()}`;
+/** textoInsignia: texto fijo o función (producto) -> texto. */
+function crearCarril(titulo, textoInsignia, productos, clave = titulo.toLowerCase()) {
+  const idTitulo = `titulo-${clave}`;
   const lista = h('ul', { clase: 'carril-lista' });
   for (const producto of productos) lista.append(crearTarjeta(producto, textoInsignia));
   return h('section', { clase: 'carril', 'aria-labelledby': idTitulo }, [
@@ -637,7 +658,8 @@ function crearCarril(titulo, textoInsignia, productos) {
 
 function crearTarjeta(producto, textoInsignia) {
   const miniatura = crearMiniatura(producto, 'tarjeta-foto', 158, 84);
-  miniatura.append(h('span', { clase: 'insignia', texto: textoInsignia }));
+  const insignia = typeof textoInsignia === 'function' ? textoInsignia(producto) : textoInsignia;
+  miniatura.append(h('span', { clase: 'insignia', texto: insignia }));
 
   const aviso = h('p', { clase: 'tarjeta-pedido', hidden: true });
   const boton = h('button', { clase: 'btn-agregar', type: 'button', texto: 'Agregar', 'aria-label': `Agregar ${producto.nombre} al pedido` });
@@ -739,6 +761,24 @@ function cambiarCantidad(id, direccion) {
   estado.almacen.guardar(estado.carrito);
   actualizarProducto(id);
   actualizarBarra();
+}
+
+/** Carga en el pedido lo del último pedido entregado (con los precios de hoy); lo que ya no está, se saltea. */
+function repetirUltimoPedido() {
+  if (bloqueadoPorPendiente()) return;
+  let agregados = 0;
+  for (const { id, cantidad } of estado.compras.ultimo) {
+    const producto = estado.porId.get(id);
+    if (!producto) continue;
+    const actual = cantidadEnCarrito(estado.carrito, id);
+    if (cantidad <= actual) continue;
+    estado.carrito = establecerCantidad(estado.carrito, producto, cantidad);
+    agregados += 1;
+    actualizarProducto(id);
+  }
+  estado.almacen.guardar(estado.carrito);
+  actualizarBarra();
+  if (agregados > 0) location.hash = RUTA_PEDIDO;
 }
 
 function aplicarFiltro() {

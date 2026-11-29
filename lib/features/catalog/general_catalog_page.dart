@@ -17,6 +17,14 @@ String _date(DateTime? date) {
   return '${pad(date.day)}/${pad(date.month)} ${pad(date.hour)}:${pad(date.minute)}';
 }
 
+/// "Abierto 34 veces · último 25/11 14:05", "Todavía nadie lo abrió".
+String generalCatalogUsage(Map<String, dynamic> c) {
+  final times = (c['aperturas'] as num?)?.toInt() ?? 0;
+  if (times <= 0) return 'Todavía nadie lo abrió';
+  final last = DateTime.tryParse(c['ultima_apertura']?.toString() ?? '')?.toLocal();
+  return 'Abierto $times ${times == 1 ? 'vez' : 'veces'}${last == null ? '' : ' · último ${_date(last)}'}';
+}
+
 /// Catálogo general: un enlace para muchos clientes, con pedidos por WhatsApp al preventista.
 /// Lo usan el administrador y los preventistas que él habilita.
 class GeneralCatalogPage extends StatefulWidget {
@@ -33,6 +41,7 @@ class _GeneralCatalogPageState extends State<GeneralCatalogPage> {
   String? _error;
   bool _loading = true;
   final _busy = <String>{};
+  bool _showOld = false;
 
   @override
   void initState() {
@@ -216,6 +225,99 @@ class _GeneralCatalogPageState extends State<GeneralCatalogPage> {
     }
   }
 
+  Future<void> _edit(Map<String, dynamic> catalog) async {
+    final id = catalog['id'].toString();
+    final name = TextEditingController(text: catalog['nombre']?.toString() ?? '');
+    var showBefore = catalog['mostrar_precio_antes'] != false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          title: const Text('Editar catálogo'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                maxLength: 60,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre (el cliente no lo ve)',
+                  hintText: 'Ej.: Zona lejana · Leales',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mostrar el precio de antes en las ofertas'),
+                value: showBefore,
+                onChanged: (v) => set(() => showBefore = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (name.text.trim().isEmpty) {
+      _message('Poné un nombre.');
+      return;
+    }
+    setState(() => _busy.add(id));
+    try {
+      await Supabase.instance.client.rpc(
+        'editar_catalogo_general',
+        params: {'p_id': id, 'p_nombre': name.text.trim(), 'p_mostrar_precio_antes': showBefore},
+      );
+      _message('Guardado. El enlace sigue siendo el mismo.');
+      await _load();
+    } on PostgrestException catch (error) {
+      _message(error.message);
+    } catch (_) {
+      _message('No se pudo guardar. Verificá la conexión.');
+    } finally {
+      if (mounted) setState(() => _busy.remove(id));
+    }
+  }
+
+  /// [catalog] null: todos los vencidos o revocados.
+  Future<void> _delete([Map<String, dynamic>? catalog]) async {
+    if (!await _confirm(
+      catalog == null ? 'Borrar los anteriores' : 'Borrar catálogo',
+      catalog == null
+          ? 'Se borran de la lista todos los catálogos vencidos o revocados. Los activos no se tocan.'
+          : 'Se borra «${catalog['nombre']}» de la lista. Ya no funcionaba.',
+      'Borrar',
+    )) {
+      return;
+    }
+    final key = catalog?['id']?.toString() ?? '*';
+    setState(() => _busy.add(key));
+    try {
+      final n = await Supabase.instance.client.rpc(
+        'borrar_catalogos_generales',
+        params: {'p_id': catalog?['id']},
+      );
+      final count = (n as num?)?.toInt() ?? 0;
+      _message(catalog != null ? 'Catálogo borrado.' : '$count ${count == 1 ? 'catálogo borrado' : 'catálogos borrados'}.');
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (catalog != null) await prefs.remove(generalCatalogLinkKey(catalog['id'].toString()));
+      } catch (_) {}
+      await _load();
+    } on PostgrestException catch (error) {
+      _message(error.message);
+    } catch (_) {
+      _message('No se pudo borrar. Verificá la conexión.');
+    } finally {
+      if (mounted) setState(() => _busy.remove(key));
+    }
+  }
+
   Future<void> _setPermission(Map<String, dynamic> seller, bool enabled) async {
     final id = seller['id'].toString();
     if (!enabled &&
@@ -292,8 +394,14 @@ class _GeneralCatalogPageState extends State<GeneralCatalogPage> {
             Text(
               'Lista ${catalogTypeLabel(c['base']?.toString() ?? '')}'
               '${exceptions == 0 ? '' : ' + $exceptions excepciones'}'
+              '${((c['ofertas'] as num?)?.toInt() ?? 0) > 0 ? ' · ${c['ofertas']} ofertas' : ''}'
               '${widget.isAdmin ? ' · ${c['creador']}' : ''}',
             ),
+            if (c.containsKey('aperturas'))
+              Text(
+                generalCatalogUsage(c),
+                style: const TextStyle(color: AppColors.gris),
+              ),
             Text(
               active
                   ? 'Vence el ${_date(expiresAt)} · creado el ${_date(createdAt)}'
@@ -328,11 +436,24 @@ class _GeneralCatalogPageState extends State<GeneralCatalogPage> {
                     label: const Text('Ver'),
                   ),
                 ],
+                if (c.containsKey('aperturas'))
+                  TextButton.icon(
+                    onPressed: busy ? null : () => _edit(c),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Editar'),
+                  ),
                 TextButton.icon(
                   onPressed: busy ? null : () => _create(copyFrom: c),
                   icon: const Icon(Icons.copy_all),
                   label: const Text('Generar uno igual'),
                 ),
+                if (status == 'vencido' || status == 'revocado')
+                  TextButton.icon(
+                    onPressed: busy ? null : () => _delete(c),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Borrar'),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.rojo),
+                  ),
                 if (status == 'activo' || status == 'sin_permiso')
                   TextButton.icon(
                     onPressed: busy ? null : () => _revoke(c),
@@ -399,11 +520,37 @@ class _GeneralCatalogPageState extends State<GeneralCatalogPage> {
                     ...active.map(_catalogCard),
                     if (others.isNotEmpty) ...[
                       const SizedBox(height: 12),
-                      Text(
-                        'Anteriores',
-                        style: Theme.of(context).textTheme.titleSmall,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              key: const Key('ver-anteriores'),
+                              onTap: () => setState(() => _showOld = !_showOld),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'Anteriores (${others.length})',
+                                      style: Theme.of(context).textTheme.titleSmall,
+                                    ),
+                                    Icon(_showOld ? Icons.expand_less : Icons.expand_more),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (others.any((c) => c['estado'] == 'vencido' || c['estado'] == 'revocado'))
+                            TextButton.icon(
+                              key: const Key('borrar-anteriores'),
+                              onPressed: _busy.contains('*') ? null : () => _delete(),
+                              icon: const Icon(Icons.delete_sweep_outlined),
+                              label: const Text('Borrar vencidos'),
+                              style: TextButton.styleFrom(foregroundColor: AppColors.rojo),
+                            ),
+                        ],
                       ),
-                      ...others.map(_catalogCard),
+                      if (_showOld) ...others.map(_catalogCard),
                     ],
                     if (widget.isAdmin) ...[
                       const Divider(height: 36),

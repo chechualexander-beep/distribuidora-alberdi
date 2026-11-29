@@ -163,6 +163,7 @@ ul { list-style: none; }
 
 /* ---------- Carriles ---------- */
 .carril { margin-top: 1.25rem; }
+.btn-repetir { margin-top: .5rem; }
 .carril h2, .lista-cabecera h2 { font: 700 1.3125rem/1.2 var(--fuente-titulo); }
 .carril-lista {
   display: flex; gap: .75rem; margin-top: .75rem;

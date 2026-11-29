@@ -156,3 +156,38 @@ test('presentación: color, orden de categorías y novedades', () => {
   assert.equal(aplicarPresentacion(json, null), json);
   assert.equal(aplicarPresentacion(json, { tema: 'fucsia' }).comercio.tema, 'alberdi');
 });
+
+test('ofertas: el precio de antes llega tachado solo si es mayor', () => {
+  const r = adaptarCatalogo(
+    {
+      ...respuesta,
+      productos: [
+        { id: 'o1', nombre: 'Papas', categoria: 'Snacks', precio: 15400, precio_antes: 17500 },
+        { id: 'o2', nombre: 'Maní', categoria: 'Snacks', precio: 9800, precio_antes: null },
+        { id: 'o3', nombre: 'Raro', categoria: 'Snacks', precio: 100, precio_antes: 90 },
+      ],
+    },
+    { token, hoy: '2026-11-29' },
+  );
+  const v = validarCatalogo(r.json, { whatsappOpcional: true });
+  assert.equal(v.ok, true, JSON.stringify(v.errores));
+  const [o1, o2, o3] = v.catalogo.productos;
+  assert.equal(o1.precio_anterior_centavos, 1750000);
+  assert.equal(o2.precio_anterior_centavos, undefined);
+  assert.equal(o3.precio_anterior_centavos, undefined);
+});
+
+test('compras del cliente: solo productos del catálogo, sin repetidos ni cantidades raras', () => {
+  const r = adaptarCatalogo(
+    {
+      ...respuesta,
+      habituales: [{ id: 'p2', cantidad: 5 }, { id: 'p1', cantidad: 3 }, { id: 'p3', cantidad: 9 }, { id: 'p1', cantidad: 1 },
+        { id: 'p4', cantidad: 0 }, { id: 'zz', cantidad: 4 }],
+      ultimo_pedido: [{ id: 'p1', cantidad: 2.4 }, { id: 'p2', cantidad: 'x' }],
+    },
+    { token, hoy: '2026-11-29' },
+  );
+  assert.deepEqual(r.compras.habituales, [{ id: 'p2', cantidad: 5 }, { id: 'p1', cantidad: 3 }]);
+  assert.deepEqual(r.compras.ultimo, [{ id: 'p1', cantidad: 2 }]);
+  assert.deepEqual(adaptarCatalogo(respuesta, { token }).compras, { habituales: [], ultimo: [] });
+});
