@@ -1,6 +1,7 @@
 import 'package:distribuidora_alberdi/core/app_config.dart';
 import 'package:distribuidora_alberdi/features/contacts/campaigns_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_data.dart';
+import 'package:distribuidora_alberdi/features/contacts/contact_guide_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/contact_today_page.dart';
 import 'package:distribuidora_alberdi/features/contacts/group_send_page.dart';
 import 'package:flutter/material.dart';
@@ -178,6 +179,16 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
     expect(find.textContaining('enviado, no lo abrió'), findsOneWidget);
     expect(find.byKey(const Key('campania-siguiente')), findsNothing); // el otro no tiene celular
+  });
+
+  testWidgets('el instructivo abre en el tema pedido', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MaterialApp(home: ContactGuidePage(open: ContactGuide.campaignSend)));
+    await tester.pumpAndSettle();
+    expect(find.text('Campañas: enviar y seguir'), findsOneWidget);
+    expect(find.textContaining('a los que lo abrieron y no pidieron'), findsOneWidget);
+    expect(find.textContaining('Tocá Enviar: se abre WhatsApp'), findsNothing); // los otros temas, cerrados
   });
 }
 

@@ -5,6 +5,7 @@ import '../../core/offline_queries.dart';
 import '../../core/whatsapp_link.dart';
 import '../clients/client_filters.dart';
 import 'contact_data.dart';
+import 'contact_guide_page.dart';
 import 'contact_send.dart';
 
 enum GroupBy { zone, day }
@@ -104,7 +105,10 @@ class _GroupSendPageState extends State<GroupSendPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Enviar a un grupo')),
+      appBar: AppBar(
+        title: const Text('Enviar a un grupo'),
+        actions: const [ContactHelpButton(topic: ContactGuide.group)],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -311,7 +315,10 @@ class _SendQueuePageState extends State<SendQueuePage> {
   Widget build(BuildContext context) {
     final next = _clients.where((c) => !c.sent).firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text('Enviados $_sent de ${_clients.length}')),
+      appBar: AppBar(
+        title: Text('Enviados $_sent de ${_clients.length}'),
+        actions: const [ContactHelpButton(topic: ContactGuide.group)],
+      ),
       body: ListView(
         children: [
           if (next != null)

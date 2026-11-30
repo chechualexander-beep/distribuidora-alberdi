@@ -7,6 +7,7 @@ import '../../core/whatsapp_link.dart';
 import '../catalog/new_general_catalog_page.dart';
 import '../clients/client_filters.dart';
 import 'contact_data.dart';
+import 'contact_guide_page.dart';
 import 'contact_send.dart';
 
 String _errorText(Object error) => error is PostgrestException
@@ -61,7 +62,10 @@ class _CampaignsPageState extends State<CampaignsPage> {
     final active = list?.where((c) => c.active).toList() ?? const [];
     final past = list?.where((c) => !c.active).toList() ?? const [];
     return Scaffold(
-      appBar: AppBar(title: const Text('Campañas')),
+      appBar: AppBar(
+        title: const Text('Campañas'),
+        actions: const [ContactHelpButton(topic: ContactGuide.campaignBuild)],
+      ),
       body: list == null
           ? Center(
               child: _error == null
@@ -424,10 +428,10 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
   @override
   Widget build(BuildContext context) {
     final title = widget.editing != null ? 'Cambiar campaña' : 'Armar campaña';
-    if (_loading) return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+    if (_loading) return Scaffold(appBar: AppBar(title: Text(title), actions: const [ContactHelpButton(topic: ContactGuide.campaignBuild)]), body: const Center(child: CircularProgressIndicator()));
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(title: Text(title), actions: const [ContactHelpButton(topic: ContactGuide.campaignBuild)]),
         body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center))),
       );
     }
@@ -443,7 +447,7 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
     final ownName = (widget.editing ?? widget.repeatFrom)?.campaign.name;
     final tonos = Tonos.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: const [ContactHelpButton(topic: ContactGuide.campaignBuild)]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
         children: [
@@ -738,6 +742,7 @@ class _CampaignDetailPageState extends State<CampaignDetailPage> {
       appBar: AppBar(
         title: Text(d?.campaign.name ?? 'Campaña'),
         actions: [
+          const ContactHelpButton(topic: ContactGuide.campaignSend),
           if (d != null)
             PopupMenuButton<String>(
               key: const Key('menu-campania'),

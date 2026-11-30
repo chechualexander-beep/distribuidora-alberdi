@@ -5,6 +5,7 @@ import '../../core/whatsapp_link.dart';
 import '../clients/client_filters.dart';
 import 'campaigns_page.dart';
 import 'contact_data.dart';
+import 'contact_guide_page.dart';
 import 'contact_send.dart';
 import 'group_send_page.dart';
 
@@ -158,6 +159,7 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
           if (widget.canCampaigns)
             TextButton(
               key: const Key('abrir-campanias'),
+              style: appBarTextStyle,
               onPressed: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute(
@@ -168,14 +170,15 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
               },
               child: const Text('Campañas'),
             ),
-          TextButton.icon(
+          TextButton(
             key: const Key('abrir-grupo'),
+            style: appBarTextStyle,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => GroupSendPage(isAdmin: widget.isAdmin, api: widget.api, launch: widget.launch)),
             ),
-            icon: const Icon(Icons.groups_outlined),
-            label: const Text('A un grupo'),
+            child: const Text('A un grupo'),
           ),
+          const ContactHelpButton(topic: ContactGuide.today),
         ],
       ),
       body: _loading && day == null
