@@ -40,10 +40,12 @@ class _CampaignsPageState extends State<CampaignsPage> {
   Future<void> _load() async {
     try {
       final list = await widget.api.campaigns();
-      if (mounted) setState(() {
-        _list = list;
-        _error = null;
-      });
+      if (mounted) {
+        setState(() {
+          _list = list;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     }
@@ -226,10 +228,12 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() {
-        _error = _errorText(e);
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = _errorText(e);
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -662,10 +666,12 @@ class _CampaignDetailPageState extends State<CampaignDetailPage> {
   Future<void> _load() async {
     try {
       final d = await widget.api.campaign(widget.campaignId);
-      if (mounted) setState(() {
-        _detail = d;
-        _error = null;
-      });
+      if (mounted) {
+        setState(() {
+          _detail = d;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     }

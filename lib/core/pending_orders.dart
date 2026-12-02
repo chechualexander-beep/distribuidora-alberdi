@@ -199,7 +199,7 @@ class PendingOrders {
   }
 
   /// Usuario dado de baja: se descarta lo que quedó sin enviar en este equipo (el servidor ya no lo acepta).
-  Future<void> discard(String uid) async {
+  Future<void> discardAll(String uid) async {
     stop();
     try {
       final prefs = await SharedPreferences.getInstance();

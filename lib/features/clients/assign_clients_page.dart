@@ -58,10 +58,12 @@ class _AssignClientsPageState extends State<AssignClientsPage> {
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() {
-        _error = e is PostgrestException ? e.message : 'No se pudo leer: $e';
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e is PostgrestException ? e.message : 'No se pudo leer: $e';
+          _loading = false;
+        });
+      }
     }
   }
 

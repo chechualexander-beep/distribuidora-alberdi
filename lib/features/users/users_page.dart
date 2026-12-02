@@ -28,10 +28,12 @@ class _UsersPageState extends State<UsersPage> {
   Future<void> _load() async {
     try {
       final list = await widget.api.list();
-      if (mounted) setState(() {
-        _users = list;
-        _error = null;
-      });
+      if (mounted) {
+        setState(() {
+          _users = list;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e is PostgrestException ? e.message : 'No se pudo leer: $e');
     }

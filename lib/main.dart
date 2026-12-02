@@ -448,7 +448,7 @@ class _HomePageState extends State<HomePage> {
     final uid = c.auth.currentUser?.id;
     dejarDeVigilarUsuario();
     if (uid != null) {
-      await PendingOrders.instance.discard(uid);
+      await PendingOrders.instance.discardAll(uid);
       await borrarPerfilGuardado(uid);
     }
     await borrarDatosSinConexion(uid);
