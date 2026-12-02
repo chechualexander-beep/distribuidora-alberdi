@@ -153,4 +153,23 @@ void main() {
     sesionSinConexion.value = false;
     preparacionEquipo.value = null;
   });
+
+  test('dado de baja, activo, o sin poder comprobarlo hace más de 3 días (solo preventistas)', () {
+    final ahora = DateTime(2026, 12, 10, 12);
+    expect(decidirVerificacion(activo: false, ahora: ahora, conLimite: true), ResultadoVerificacion.dadoDeBaja);
+    expect(decidirVerificacion(bloqueado: true, ahora: ahora, conLimite: false), ResultadoVerificacion.dadoDeBaja);
+    expect(decidirVerificacion(activo: true, ahora: ahora, conLimite: true), ResultadoVerificacion.activo);
+    final hace4 = ahora.subtract(const Duration(days: 4));
+    final hace2 = ahora.subtract(const Duration(days: 2));
+    expect(decidirVerificacion(errorDeRed: true, ultimaVerificacion: hace4, ahora: ahora, conLimite: true),
+        ResultadoVerificacion.sinVerificar);
+    expect(decidirVerificacion(errorDeRed: true, ultimaVerificacion: hace2, ahora: ahora, conLimite: true),
+        ResultadoVerificacion.sinCambios);
+    // El administrador no tiene límite; un error que no es de red no bloquea.
+    expect(decidirVerificacion(errorDeRed: true, ultimaVerificacion: hace4, ahora: ahora, conLimite: false),
+        ResultadoVerificacion.sinCambios);
+    expect(decidirVerificacion(ultimaVerificacion: hace4, ahora: ahora, conLimite: true), ResultadoVerificacion.sinCambios);
+    expect(esUsuarioBloqueado(const AuthException('User is banned', code: 'user_banned')), isTrue);
+    expect(esUsuarioBloqueado(const AuthException('Invalid login credentials')), isFalse);
+  });
 }

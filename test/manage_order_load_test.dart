@@ -190,17 +190,18 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.widget<TextField>(quantity).controller!.text, '2');
           final breakdown = find.textContaining('1 adicionales a');
-          if (operation == 'venta_directa') {
-            expect(breakdown, findsOneWidget);
-            expect(
-              find.text(
-                r'1 del pedido a $1.500 + 1 adicionales a $1.600',
-              ),
-              findsOneWidget,
-            );
-            await tester.enterText(quantity, '1');
-            await tester.pumpAndSettle();
-          }
+          // Venta directa: los adicionales a la lista de hoy ($1.600). Preventa (1.23.0): al precio del pedido.
+          expect(breakdown, findsOneWidget);
+          expect(
+            find.text(
+              operation == 'venta_directa'
+                  ? r'1 del pedido a $1.500 + 1 adicionales a $1.600'
+                  : r'1 del pedido a $1.500 + 1 adicionales a $1.500',
+            ),
+            findsOneWidget,
+          );
+          await tester.enterText(quantity, '1');
+          await tester.pumpAndSettle();
           expect(breakdown, findsNothing);
           expect(tester.takeException(), isNull);
         },

@@ -59,6 +59,8 @@ class _CommissionsPageState extends State<CommissionsPage> {
           .from('usuarios')
           .select('id, nombre, apellido, rol, activo')
           .eq('activo', true)
+          // El administrador no cobra comisión (sus ventas van con su sueldo).
+          .eq('rol', 'preventista')
           .order('nombre');
 
       if (!mounted) return;

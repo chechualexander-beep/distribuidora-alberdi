@@ -17,13 +17,16 @@ List<ContactClient> clientsOfGroup(
   Set<String> zones = const {},
   Set<int> days = const {},
   bool onlyDirect = false,
+  OwnerFilter owner = OwnerFilter.all,
+  String? me,
 }) {
   String norm(String? v) => normalizarCliente(v);
   final wantedZones = {for (final z in zones) norm(z)};
   return [
     for (final c in clients)
       if ((by == GroupBy.zone ? wantedZones.contains(norm(c.place)) : days.contains(c.visitDay)) &&
-          (!onlyDirect || seAvisaAntes(c.saleMode)))
+          (!onlyDirect || seAvisaAntes(c.saleMode)) &&
+          matchesOwner(c, owner, me))
         c,
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
@@ -49,6 +52,7 @@ class _GroupSendPageState extends State<GroupSendPage> {
   final _zones = <String>{};
   final _days = <int>{};
   bool _onlyDirect = false;
+  OwnerFilter _owner = OwnerFilter.all;
   bool _loading = true;
   String? _error;
 
@@ -100,7 +104,15 @@ class _GroupSendPageState extends State<GroupSendPage> {
   }
 
   List<ContactClient> get _group =>
-      clientsOfGroup(_clients, by: _by, zones: _zones, days: _days, onlyDirect: _onlyDirect);
+      clientsOfGroup(
+        _clients,
+        by: _by,
+        zones: _zones,
+        days: _days,
+        onlyDirect: _onlyDirect,
+        owner: _owner,
+        me: _api.userId,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +191,21 @@ class _GroupSendPageState extends State<GroupSendPage> {
                     ),
                 ],
         ),
+        if (widget.isAdmin)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SegmentedButton<OwnerFilter>(
+              key: const Key('grupo-de-quien'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: OwnerFilter.all, label: Text('Todos')),
+                ButtonSegment(value: OwnerFilter.mine, label: Text('Mis clientes')),
+                ButtonSegment(value: OwnerFilter.sellers, label: Text('De preventistas')),
+              ],
+              selected: {_owner},
+              onSelectionChanged: (v) => setState(() => _owner = v.first),
+            ),
+          ),
         CheckboxListTile(
           key: const Key('solo-venta-directa'),
           contentPadding: EdgeInsets.zero,

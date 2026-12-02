@@ -182,8 +182,12 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
   final _selected = <String>[];
   final _original = <String>{};
   ModeFilter _mode = ModeFilter.all;
+  OwnerFilter _owner = OwnerFilter.all;
   bool _loading = true;
   bool _saving = false;
+
+  /// Cómo le vendemos y, para el administrador, de quién es el cliente.
+  bool _fits(ContactClient c) => matchesMode(c, _mode) && matchesOwner(c, _owner, widget.api.userId);
   String? _error;
 
   Map<String, ContactClient> get _byId => {for (final c in _candidates) c.id: c};
@@ -256,7 +260,7 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
     var n = 0;
     setState(() {
       for (final c in clients) {
-        if (!matchesMode(c, _mode) || _selected.contains(c.id)) continue;
+        if (!_fits(c) || _selected.contains(c.id)) continue;
         _selected.add(c.id);
         n++;
       }
@@ -274,7 +278,7 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) {
-          final matches = _candidates.where((c) => matchesMode(c, _mode) && test(c, chosen)).length;
+          final matches = _candidates.where((c) => _fits(c) && test(c, chosen)).length;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -330,7 +334,7 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
         builder: (context, setLocal) {
           final q = normalizarCliente(query.text);
           final list = _candidates
-              .where((c) => !_selected.contains(c.id))
+              .where((c) => !_selected.contains(c.id) && _fits(c))
               .where((c) => q.isEmpty || normalizarCliente('${c.name} ${c.owner ?? ''} ${c.place}').contains(q))
               .take(60)
               .toList();
@@ -523,6 +527,20 @@ class _CampaignEditPageState extends State<CampaignEditPage> {
             selected: {_mode},
             onSelectionChanged: (v) => setState(() => _mode = v.first),
           ),
+          if (widget.isAdmin) ...[
+            const SizedBox(height: 6),
+            SegmentedButton<OwnerFilter>(
+              key: const Key('campania-de-quien'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: OwnerFilter.all, label: Text('Todos')),
+                ButtonSegment(value: OwnerFilter.mine, label: Text('Mis clientes')),
+                ButtonSegment(value: OwnerFilter.sellers, label: Text('De preventistas')),
+              ],
+              selected: {_owner},
+              onSelectionChanged: (v) => setState(() => _owner = v.first),
+            ),
+          ],
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,

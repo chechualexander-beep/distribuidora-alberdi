@@ -267,7 +267,10 @@ class _ContactTodayPageState extends State<ContactTodayPage> {
                   underline: const SizedBox.shrink(),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Todos los preventistas')),
-                    for (final e in sellers.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    if (sellers.containsKey(_api.userId))
+                      DropdownMenuItem(value: _api.userId, child: const Text('Mis clientes')),
+                    for (final e in sellers.entries)
+                      if (e.key != _api.userId) DropdownMenuItem(value: e.key, child: Text(e.value)),
                   ],
                   onChanged: (v) => setState(() => _seller = v),
                 ),

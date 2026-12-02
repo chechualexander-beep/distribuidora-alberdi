@@ -314,7 +314,13 @@ class ContactApi {
   final SupabaseClient? client;
   SupabaseClient get c => client ?? Supabase.instance.client;
 
-  String? get userId => c.auth.currentUser?.id;
+  String? get userId {
+    try {
+      return c.auth.currentUser?.id;
+    } catch (_) {
+      return null; // sin Supabase (pruebas)
+    }
+  }
   Future<ContactDay> day() => fetchContactDay(c);
   Future<List<MessageTemplate>> templates() => fetchTemplates(c);
   Future<List<SendableCatalog>> catalogs() async {
@@ -493,6 +499,15 @@ class CampaignDetail {
 
 /// Enlace del catálogo general de la campaña con la marca del cliente.
 String campaignLink(String generalLink, String ref) => ref.isEmpty ? generalLink : '$generalLink&c=$ref';
+
+/// Administrador: sus clientes propios, los de los preventistas, o todos.
+enum OwnerFilter { all, mine, sellers }
+
+bool matchesOwner(ContactClient c, OwnerFilter filter, String? me) => switch (filter) {
+  OwnerFilter.all => true,
+  OwnerFilter.mine => me != null && c.sellerId == me,
+  OwnerFilter.sellers => c.sellerId != me,
+};
 
 /// Ayudas para armar la lista: cómo le vendemos.
 enum ModeFilter { all, presale, direct }

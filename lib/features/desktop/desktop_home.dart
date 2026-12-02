@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -25,6 +27,8 @@ import '../finance/finance_data.dart' show pesos;
 import '../finance/finance_dashboard_page.dart';
 import '../sales/special_sale_page.dart';
 import '../calculator/calculator_page.dart';
+import '../clients/assign_clients_page.dart';
+import '../users/users_page.dart';
 import '../contacts/contact_today_page.dart';
 
 class DesktopHome extends StatefulWidget {
@@ -96,6 +100,9 @@ class _DesktopHomeState extends State<DesktopHome> {
     ),
     'Resumen y estadísticas' => const CommercialSummaryPage(),
     'Calculadora' => const CalculatorPage(),
+    // Alta y baja de usuarios: solo el administrador y solo en la PC (no en el teléfono, por si se pierde).
+    'Usuarios' when widget.isAdmin && Platform.isWindows => const UsersPage(),
+    'Asignar clientes' when widget.isAdmin => const AssignClientsPage(),
     _ => _home(),
   };
 
@@ -327,6 +334,8 @@ class _DesktopHomeState extends State<DesktopHome> {
                         link('Productos', Icons.inventory_2_outlined, area: HomeArea.herramientas),
                         link('Calculadora', Icons.calculate_outlined, area: HomeArea.herramientas),
                         link('Resumen y estadísticas', Icons.analytics_outlined, area: HomeArea.herramientas),
+                        link('Asignar clientes', Icons.swap_horiz, area: HomeArea.herramientas),
+                        if (Platform.isWindows) link('Usuarios', Icons.manage_accounts_outlined, area: HomeArea.herramientas),
                       ] else ...[
                         group('MÍO', HomeArea.plata),
                         link('Mis comisiones', Icons.payments_outlined, area: HomeArea.plata),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -60,7 +61,11 @@ Future<void> asegurarSesion(GoTrueClient auth, {Duration espera = const Duration
   try {
     await _refrescar(auth, espera);
   } catch (error) {
-    if (esErrorDeRed(error)) estirarSesion(auth);
+    if (esErrorDeRed(error)) {
+      estirarSesion(auth);
+    } else if (esUsuarioBloqueado(error)) {
+      usuarioDadoDeBaja.value = true;
+    }
   }
 }
 
@@ -156,6 +161,13 @@ Future<void> guardarPerfil(String uid, Map<String, dynamic> perfil) async {
   } catch (_) {}
 }
 
+Future<void> borrarPerfilGuardado(String uid) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_clavePerfil(uid));
+  } catch (_) {}
+}
+
 Future<Map<String, dynamic>?> leerPerfilGuardado(String uid) async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -225,4 +237,109 @@ void prepararEquipoCadaDia(SupabaseClient c, {required bool administrador}) {
     const Duration(hours: 1),
     (_) => prepararEquipoSiHaceFalta(c, administrador: administrador),
   );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Usuario dado de baja (1.23.0). Con internet: al abrir, al volver a la app y cada 5 minutos se pregunta al
+// servidor; si el usuario fue dado de baja, la app borra lo guardado en el equipo y cierra la sesión.
+// Sin internet el teléfono no puede enterarse: para un preventista, si pasan más de 3 días sin poder comprobarlo,
+// la app se bloquea hasta que se conecte (lo guardado no se borra).
+
+/// true: el usuario fue dado de baja (la pantalla de inicio borra todo y vuelve al ingreso).
+final usuarioDadoDeBaja = ValueNotifier<bool>(false);
+
+/// true: preventista sin poder comprobar su usuario hace más de [limiteSinVerificar].
+final usuarioSinVerificar = ValueNotifier<bool>(false);
+const limiteSinVerificar = Duration(days: 3);
+
+String _claveVerificado(String uid) => appConfig.localPreferenceKey('usuario_verificado_$uid');
+
+/// Login bloqueado (dado de baja): el servidor lo dice como "banned".
+bool esUsuarioBloqueado(Object error) =>
+    error is AuthException &&
+    (error.code == 'user_banned' || error.message.toLowerCase().contains('banned'));
+
+enum ResultadoVerificacion { activo, dadoDeBaja, sinVerificar, sinCambios }
+
+/// La decisión, sin red ni equipo (para las pruebas).
+@visibleForTesting
+ResultadoVerificacion decidirVerificacion({
+  bool? activo,
+  bool errorDeRed = false,
+  bool bloqueado = false,
+  DateTime? ultimaVerificacion,
+  required DateTime ahora,
+  required bool conLimite,
+}) {
+  if (bloqueado || activo == false) return ResultadoVerificacion.dadoDeBaja;
+  if (activo == true) return ResultadoVerificacion.activo;
+  if (!errorDeRed || !conLimite || ultimaVerificacion == null) return ResultadoVerificacion.sinCambios;
+  return ahora.difference(ultimaVerificacion) > limiteSinVerificar
+      ? ResultadoVerificacion.sinVerificar
+      : ResultadoVerificacion.sinCambios;
+}
+
+/// Pregunta al servidor si el usuario sigue activo. [conLimite]: preventista (límite de 3 días sin comprobar).
+Future<ResultadoVerificacion> verificarUsuario(SupabaseClient c, {required bool conLimite}) async {
+  final uid = c.auth.currentUser?.id;
+  if (uid == null) return ResultadoVerificacion.sinCambios;
+  SharedPreferences? prefs;
+  try {
+    prefs = await SharedPreferences.getInstance();
+  } catch (_) {}
+  final guardada = DateTime.tryParse(prefs?.getString(_claveVerificado(uid)) ?? '');
+  if (guardada == null) {
+    // Primera vez con esta versión: cuenta desde ahora (no bloquea a nadie que se actualizó sin señal).
+    await prefs?.setString(_claveVerificado(uid), DateTime.now().toIso8601String());
+  }
+  bool? activo;
+  var red = false;
+  var bloqueado = false;
+  try {
+    final Object? r = await c.rpc('mi_usuario_activo').timeout(const Duration(seconds: 15));
+    if (r is bool) activo = r;
+  } catch (error) {
+    bloqueado = esUsuarioBloqueado(error);
+    red = esErrorDeRed(error) || isUncertainRequestError(error);
+  }
+  final resultado = decidirVerificacion(
+    activo: activo,
+    errorDeRed: red,
+    bloqueado: bloqueado,
+    ultimaVerificacion: guardada ?? DateTime.now(),
+    ahora: DateTime.now(),
+    conLimite: conLimite,
+  );
+  switch (resultado) {
+    case ResultadoVerificacion.activo:
+      await prefs?.setString(_claveVerificado(uid), DateTime.now().toIso8601String());
+      usuarioSinVerificar.value = false;
+    case ResultadoVerificacion.dadoDeBaja:
+      usuarioDadoDeBaja.value = true;
+    case ResultadoVerificacion.sinVerificar:
+      usuarioSinVerificar.value = true;
+    case ResultadoVerificacion.sinCambios:
+      break;
+  }
+  return resultado;
+}
+
+Timer? _vigilanciaUsuario;
+AppLifecycleListener? _alVolver;
+
+/// Se llama una vez cargado el perfil: comprueba ahora, al volver a la app y cada 5 minutos.
+void vigilarUsuario(SupabaseClient c, {required bool conLimite}) {
+  unawaited(verificarUsuario(c, conLimite: conLimite));
+  _vigilanciaUsuario ??= Timer.periodic(
+    const Duration(minutes: 5),
+    (_) => verificarUsuario(c, conLimite: conLimite),
+  );
+  _alVolver ??= AppLifecycleListener(onResume: () => verificarUsuario(c, conLimite: conLimite));
+}
+
+void dejarDeVigilarUsuario() {
+  _vigilanciaUsuario?.cancel();
+  _vigilanciaUsuario = null;
+  _alVolver?.dispose();
+  _alVolver = null;
 }

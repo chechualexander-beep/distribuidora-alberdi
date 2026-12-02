@@ -106,8 +106,9 @@ class _EditClientPageState extends State<EditClientPage> {
 
       final respuesta = await Supabase.instance.client
           .from('usuarios')
-          .select('id, nombre, apellido')
-          .eq('rol', 'preventista')
+          .select('id, nombre, apellido, rol')
+          // El administrador también puede tener clientes propios (sus ventas no llevan comisión).
+          .inFilter('rol', ['preventista', 'administrador'])
           .eq('activo', true)
           .order('nombre');
 
@@ -293,7 +294,7 @@ class _EditClientPageState extends State<EditClientPage> {
                       ? _preventistaSeleccionadoId
                       : null,
                   decoration: const InputDecoration(
-                    labelText: 'Preventista asignado',
+                    labelText: 'Asignado a',
                     prefixIcon: Icon(Icons.person_outline),
                     border: OutlineInputBorder(),
                   ),
@@ -305,10 +306,11 @@ class _EditClientPageState extends State<EditClientPage> {
                       nombre,
                       apellido,
                     ].where((texto) => texto.isNotEmpty).join(' ');
+                    final esAdmin = preventista['rol'] == 'administrador';
 
                     return DropdownMenuItem<String>(
                       value: preventista['id'].toString(),
-                      child: Text(nombreCompleto),
+                      child: Text(esAdmin ? '$nombreCompleto (administrador)' : nombreCompleto),
                     );
                   }).toList(),
                   onChanged: (value) {

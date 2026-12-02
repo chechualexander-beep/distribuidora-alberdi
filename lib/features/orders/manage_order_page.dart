@@ -320,7 +320,8 @@ cantidad_entregada,
 
   bool get _aumentoContextual {
     final tipo = widget.pedido['tipo_operacion']?.toString();
-    return tipo == 'venta_directa' && appConfig.usesV2For(tipo);
+    // Desde la 1.23.0 también en preventa: lo que supera lo facturado va como adicional (al precio del pedido).
+    return (tipo == 'venta_directa' || tipo == 'pedido') && appConfig.usesV2For(tipo);
   }
 
   bool _esExcedente(Map<String, dynamic> detalle) =>
@@ -365,7 +366,10 @@ cantidad_entregada,
       }
       final producto = detalle['productos'] as Map<String, dynamic>?;
       final lista = detalle['tipo_precio']?.toString() ?? 'normal';
-      final precio = producto == null
+      // Preventa: el precio del pedido (el servidor usa el mismo). Venta directa: el de la lista de hoy.
+      final precio = widget.pedido['tipo_operacion']?.toString() == 'pedido'
+          ? _precio(detalle)
+          : producto == null
           ? 0.0
           : _precioProductoSegunLista(producto, lista);
       if (!precio.isFinite || precio <= 0) return;

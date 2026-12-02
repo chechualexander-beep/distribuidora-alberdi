@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'order_products_page.dart';
 import 'correct_operation_page.dart';
 import 'credit_notes_page.dart';
+import 'order_share_text.dart';
 import 'order_whatsapp_button.dart';
 import 'delivery_date_picker.dart';
 import 'package:distribuidora_alberdi/core/money_format.dart';
@@ -209,61 +210,17 @@ productos (
 
   String _textoPedidoConfirmado() {
     final cliente = widget.pedido['clientes'] as Map<String, dynamic>?;
-
-    final nombreCliente =
-        cliente?['nombre_comercio']?.toString() ?? 'Cliente sin nombre';
-
-    final buffer = StringBuffer();
-
-    buffer.writeln('DISTRIBUIDORA ALBERDI');
-    buffer.writeln();
-    buffer.writeln('Cliente: $nombreCliente');
-    buffer.writeln();
-    final tipoOperacion =
-        widget.pedido['tipo_operacion']?.toString() ?? 'pedido';
-
-    buffer.writeln(
-      tipoOperacion == 'venta_directa' ? 'VENTA DIRECTA' : 'PEDIDO',
+    final resultado =
+        (_resultadoEntregaActual ?? widget.pedido['resultado_entrega'])?.toString() ?? 'pendiente';
+    return orderShareText(
+      clientName: cliente?['nombre_comercio']?.toString() ?? 'Cliente sin nombre',
+      operation: widget.pedido['tipo_operacion']?.toString() ?? 'pedido',
+      details: _detalles,
+      orderTotal: double.tryParse(widget.pedido['total']?.toString() ?? '0') ?? 0,
+      // Entregado (o en parte): lo que se entregó, con los agregados a su precio (antes salían en $0).
+      delivered: resultado == 'entregado' || resultado == 'parcial',
+      observation: _observacion,
     );
-    buffer.writeln();
-
-    for (final detalle in _detalles) {
-      final producto = detalle['productos'] as Map<String, dynamic>?;
-
-      final nombre = producto?['nombre']?.toString() ?? 'Producto';
-
-      final cantidad =
-          double.tryParse(detalle['cantidad']?.toString() ?? '0') ?? 0;
-
-      final subtotal =
-          double.tryParse(detalle['subtotal']?.toString() ?? '0') ?? 0;
-
-      final cantidadTexto = cantidad % 1 == 0
-          ? cantidad.toInt().toString()
-          : cantidad.toString();
-
-      buffer.writeln(
-        '$cantidadTexto x $nombre - ${_formatearPrecio(subtotal)}',
-      );
-    }
-
-    final total =
-        double.tryParse(widget.pedido['total']?.toString() ?? '0') ?? 0;
-
-    buffer.writeln();
-    buffer.writeln('TOTAL: ${_formatearPrecio(total)}');
-
-    final observacion = _observacion?.trim() ?? '';
-
-    if (observacion.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('Observación: $observacion');
-    }
-
-    buffer.writeln();
-    buffer.writeln('Gracias por su compra.');
-
-    return buffer.toString();
   }
 
   Future<void> _programarEntrega() async {

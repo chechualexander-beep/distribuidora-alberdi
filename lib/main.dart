@@ -221,7 +221,10 @@ class _SplashPageState extends State<SplashPage> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.aviso});
+
+  /// Por ejemplo: "Este usuario fue dado de baja…".
+  final String? aviso;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -259,7 +262,11 @@ class _LoginPageState extends State<LoginPage> {
         ).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
       }
     } on AuthException catch (error) {
-      _mostrarMensaje('No se pudo iniciar sesión: ${error.message}');
+      _mostrarMensaje(
+        esUsuarioBloqueado(error)
+            ? 'Este usuario está dado de baja. Si es un error, hablá con el administrador.'
+            : 'No se pudo iniciar sesión: ${error.message}',
+      );
     } catch (_) {
       _mostrarMensaje('Ocurrió un error al iniciar sesión.');
     } finally {
@@ -297,6 +304,17 @@ class _LoginPageState extends State<LoginPage> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
                 children: [
+                  if (widget.aviso != null)
+                    Container(
+                      key: const Key('aviso-ingreso'),
+                      margin: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFCEBEB),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(widget.aviso!, style: const TextStyle(color: Color(0xFF791F1F))),
+                    ),
                   const Icon(Icons.inventory_2_outlined, size: 85),
                   const SizedBox(height: 24),
                   const Text(
@@ -398,7 +416,57 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    usuarioDadoDeBaja.addListener(_alDarseDeBaja);
+    usuarioSinVerificar.addListener(_alQuedarSinVerificar);
     _cargarPerfil();
+  }
+
+  @override
+  void dispose() {
+    usuarioDadoDeBaja.removeListener(_alDarseDeBaja);
+    usuarioSinVerificar.removeListener(_alQuedarSinVerificar);
+    super.dispose();
+  }
+
+  bool _saliendo = false;
+
+  void _alDarseDeBaja() {
+    if (usuarioDadoDeBaja.value) unawaited(_bloquearPorBaja());
+  }
+
+  void _alQuedarSinVerificar() {
+    if (!mounted) return;
+    if (usuarioSinVerificar.value) Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() {});
+  }
+
+  /// Dado de baja: se borra todo lo guardado en este equipo (clientes, precios, saldos, pendientes) y se cierra la sesión.
+  Future<void> _bloquearPorBaja() async {
+    if (_saliendo) return;
+    _saliendo = true;
+    final c = Supabase.instance.client;
+    final uid = c.auth.currentUser?.id;
+    dejarDeVigilarUsuario();
+    if (uid != null) {
+      await PendingOrders.instance.discard(uid);
+      await borrarPerfilGuardado(uid);
+    }
+    await borrarDatosSinConexion(uid);
+    try {
+      await c.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    usuarioDadoDeBaja.value = false;
+    usuarioSinVerificar.value = false;
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const LoginPage(
+          aviso: 'Este usuario fue dado de baja y se borraron los datos de este equipo. '
+              'Si es un error, hablá con el administrador.',
+        ),
+      ),
+      (route) => false,
+    );
   }
 
   Future<void> _configurarNotificaciones() async {
@@ -476,11 +544,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
 
       if (!activo) {
-        setState(() {
-          _error = 'Este usuario está desactivado.';
-          _cargandoPerfil = false;
-        });
-
+        await _bloquearPorBaja();
         return;
       }
 
@@ -496,6 +560,8 @@ class _HomePageState extends State<HomePage> {
       _cargarPermisoCatalogoGeneral();
       if (rol != 'administrador') _cargarPermisoDeposito();
       _cargarResumen();
+      // ¿Sigue activo? (al abrir, al volver y cada 5 minutos). Preventista: límite de 3 días sin comprobarlo.
+      vigilarUsuario(Supabase.instance.client, conLimite: rol != 'administrador');
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         prepararEquipoCadaDia(Supabase.instance.client, administrador: rol == 'administrador');
       }
@@ -582,6 +648,7 @@ class _HomePageState extends State<HomePage> {
       if (seguir != true || !mounted) return;
     }
     PendingOrders.instance.stop();
+    dejarDeVigilarUsuario();
     await borrarDatosSinConexion(Supabase.instance.client.auth.currentUser?.id);
     await Supabase.instance.client.auth.signOut();
 
@@ -597,6 +664,36 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     if (_cargandoPerfil) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (usuarioSinVerificar.value) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Distribuidora Alberdi')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              key: const Key('bloqueo-sin-verificar'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.wifi_off, size: 56),
+                const SizedBox(height: 12),
+                const Text(
+                  'Hace más de 3 días que este teléfono no se conecta para comprobar tu usuario. '
+                  'Conectate a internet (wifi o datos) para seguir usando la app. Lo guardado no se borra.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 17),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => verificarUsuario(Supabase.instance.client, conLimite: true),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Ya me conecté: probar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     if (_error != null) {

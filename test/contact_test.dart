@@ -190,6 +190,16 @@ void main() {
     expect(find.textContaining('a los que lo abrieron y no pidieron'), findsOneWidget);
     expect(find.textContaining('Tocá Enviar: se abre WhatsApp'), findsNothing); // los otros temas, cerrados
   });
+
+  test('administrador: mis clientes o los de los preventistas', () {
+    final mio = ContactClient.fromJson({...cliente('a', 'Mío', dia: 2), 'preventista_id': 'admin'});
+    final ajeno = ContactClient.fromJson(cliente('b', 'De Martín', dia: 2)); // preventista u1
+    expect(matchesOwner(mio, OwnerFilter.mine, 'admin'), isTrue);
+    expect(matchesOwner(ajeno, OwnerFilter.mine, 'admin'), isFalse);
+    expect(matchesOwner(ajeno, OwnerFilter.sellers, 'admin'), isTrue);
+    expect(clientsOfGroup([mio, ajeno], by: GroupBy.day, days: {2}, owner: OwnerFilter.mine, me: 'admin').map((c) => c.id),
+        ['a']);
+  });
 }
 
 class FakeContactApi extends ContactApi {

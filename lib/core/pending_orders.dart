@@ -198,6 +198,15 @@ class PendingOrders {
     items.value = const [];
   }
 
+  /// Usuario dado de baja: se descarta lo que quedó sin enviar en este equipo (el servidor ya no lo acepta).
+  Future<void> discard(String uid) async {
+    stop();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key(uid));
+    } catch (_) {}
+  }
+
   void _onConnection() {
     if (!connectionProblem.value) unawaited(sendAll());
   }

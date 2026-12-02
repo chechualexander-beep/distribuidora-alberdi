@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/argentina_date_utils.dart';
 import 'client_detail_page.dart';
 import 'new_client_page.dart';
+import 'assign_clients_page.dart';
 import 'client_filters.dart';
 import 'client_multi_filter.dart';
 import '../../core/offline_queries.dart';
@@ -189,7 +190,21 @@ class _ClientsPageState extends State<ClientsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Clientes')),
+    appBar: AppBar(
+      title: const Text('Clientes'),
+      actions: [
+        if (_esAdministrador)
+          IconButton(
+            key: const Key('abrir-asignar'),
+            tooltip: 'Asignar clientes (pasar varios de una vez)',
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AssignClientsPage()));
+              if (mounted) await _cargarClientes();
+            },
+          ),
+      ],
+    ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () async {
         final creado = await Navigator.of(context).push<Map<String, dynamic>>(
