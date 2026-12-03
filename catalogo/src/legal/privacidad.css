@@ -1,0 +1,54 @@
+:root {
+      color-scheme: light;
+      --bg: #f7f7f5;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #5f6b76;
+      --accent: #1f5d46;
+      --border: #e4e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 32px 18px 56px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.04);
+    }
+    h1 {
+      margin-top: 0;
+      color: var(--accent);
+      font-size: 2rem;
+      line-height: 1.2;
+    }
+    h2 {
+      margin-top: 30px;
+      font-size: 1.2rem;
+      color: var(--accent);
+    }
+    p, li { font-size: 1rem; }
+    .meta {
+      color: var(--muted);
+      margin-top: -8px;
+      margin-bottom: 26px;
+    }
+    a { color: var(--accent); }
+    ul { padding-left: 22px; }
+    .note {
+      background: #f0f6f3;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 6px;
+    }
